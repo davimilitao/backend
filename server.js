@@ -89,7 +89,7 @@ app.get('/importar', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'importar.
 app.get('/catalogo', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'catalogo.html')));
 app.get('/compras', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'compras.html')));
 app.get('/financas', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'financas.html')));
-app.get('/bling', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'bling.html')));
+app.get('/bling',   (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'bling.html')));
 
 // ✅ uploads locais (fotos reais do estoque)
 const UPLOADS_DIR = path.join(PUBLIC_DIR, 'uploads');
@@ -1167,6 +1167,9 @@ app.post('/api/despesas', async (req, res, next) => {
 });
 
 // ================================================================
+// BLING INTEGRATION
+// ================================================================
+// ================================================================
 // BLING MODULE — colar no server.js ANTES de "// ---------------- Errors"
 // ================================================================
 
@@ -1272,91 +1275,68 @@ app.post('/bling/disconnect', async (req, res) => {
   res.json({ ok: true });
 });
 
-// ── LISTAR NFs DO DIA ─────────────────────────────────────────────
-// GET /bling/pedidos?data=2026-03-18
-// Retorna resumo das NFs — itens são carregados sob demanda via /bling/pedidos/:id
+// ── LISTAR PEDIDOS DE VENDA DO DIA (O Espelho Correto) ──
 app.get('/bling/pedidos', async (req, res, next) => {
   try {
-    const data   = req.query.data || new Date().toISOString().split('T')[0];
-    const pagina = Number(req.query.pagina || 1);
+    // Pega a data YYYY-MM-DD
+    const dataRaw = req.query.data || new Date().toISOString().split('T')[0];
 
-    // situacao=100 = Autorizada | 101 = Cancelada | omitir para todas
+    // No Bling v3, a busca de pedidos usa dataInicial e dataFinal
     const params = new URLSearchParams({
-      dataEmissaoInicial: data,
-      dataEmissaoFinal:   data,
-      pagina,
-      limite: 100,
+      dataInicial: dataRaw,
+      dataFinal:   dataRaw,
+      pagina: Number(req.query.pagina || 1),
+      limite: 100
     });
 
-    const resp  = await blingFetch(`/nfe?${params}`);
-    const notas = resp.data || [];
+    console.log(`[Bling] Buscando Pedidos de Venda para: ${dataRaw}`);
+    const resp = await blingFetch(`/pedidos/vendas?${params}`);
 
-    const items = notas.map(n => ({
-      id:          n.id,
-      numero:      n.numero,
-      numeroPedido: null,           // carregado sob demanda
-      dataEmissao: n.dataEmissao,
-      situacao:    n.situacao?.descricao || '',
-      cliente:     { nome: n.contato?.nome || '' },
-      marketplace: detectarMkt(n),
-      valorTotal:  n.valorTotal || 0,
-      itens:       [],              // carregados sob demanda
-      detalhado:   false,
+    const items = (resp.data || []).map(p => ({
+      id: p.id,
+      numero: p.numero,
+      dataEmissao: p.data,
+      situacao: p.situacao?.valor || 'N/A', // Em aberto, Atendido, etc
+      cliente: { nome: p.contato?.nome || 'Cliente não identificado' },
+      marketplace: p.loja?.id ? 'Integrado' : 'Manual',
+      valorTotal: p.total || 0,
+      itens: [] // Vazio de propósito, a tela vai buscar depois!
     }));
 
-    // LOG: mostra IDs internos do Bling para diagnóstico
-    if (items.length > 0) {
-      console.log('[bling/pedidos] IDs internos:', items.slice(0,3).map(i => `NF${i.numero}=id:${i.id}`).join(', '));
-    }
-    res.json({ items, total: items.length, data });
+    res.json({ items, total: items.length, data: dataRaw });
   } catch(err) {
-    if (err.message === 'bling_not_authorized') return res.status(401).json({ error: 'bling_not_authorized' });
-    console.error('[GET /bling/pedidos]', err);
-    next(err);
+    console.error('[GET /bling/pedidos] Erro:', err.message);
+    res.status(500).json({ error: err.message });
   }
 });
 
-// ── DETALHES DE UMA NF (com itens) ───────────────────────────────
-// GET /bling/pedidos/:id
+// ── DETALHES DE UM PEDIDO DE VENDA (Buscando os itens) ──
 app.get('/bling/pedidos/:id', async (req, res, next) => {
   try {
-    const resp = await blingFetch(`/nfe/${req.params.id}`);
-    const n    = resp.data || resp;
-
-    // LOG para diagnóstico — mostra estrutura real dos itens no Railway
-    if (n.itens && n.itens.length > 0) {
-      console.log(`[bling/nfe/${req.params.id}] primeiro item:`, JSON.stringify(n.itens[0], null, 2));
-    } else {
-      console.log(`[bling/nfe/${req.params.id}] SEM ITENS. Campos disponíveis:`, Object.keys(n));
-    }
+    const resp = await blingFetch(`/pedidos/vendas/${req.params.id}`);
+    const p = resp.data || resp;
 
     const item = {
-      id:           n.id,
-      numero:       n.numero,
-      numeroPedido: n.numeroPedidoLoja || n.numeroPedido || null,
-      dataEmissao:  n.dataEmissao,
-      situacao:     n.situacao?.descricao || '',
-      cliente:      { nome: n.contato?.nome || '', email: n.contato?.email || '' },
-      marketplace:  detectarMkt(n),
-      valorTotal:   n.valorTotal || n.totalProdutos || 0,
-      detalhado:    true,
-      // Tenta todos os campos possíveis onde o Bling pode colocar os itens
-      itens: (n.itens || n.produtos || n.items || []).map(it => ({
-        sku:   safeTrim(it.codigo || it.sku || it.produto?.codigo || it.codigoProduto || ''),
-        nome:  safeTrim(it.descricao || it.nome || it.produto?.descricao || it.nomeProduto || ''),
-        qty:   Number(it.quantidade || it.qty || it.qtd || 1),
-        preco: Number(it.valor || it.valorUnitario || it.preco || 0),
-      })),
+      id: p.id,
+      numero: p.numero,
+      situacao: p.situacao?.valor || '',
+      cliente: { nome: p.contato?.nome || '' },
+      valorTotal: p.total || 0,
+      // Mapeando os itens do Pedido de Venda no Bling v3
+      itens: (p.itens || []).map(it => ({
+        sku: it.produto?.codigo || '',
+        nome: it.descricao || '',
+        qty: Number(it.quantidade || 1),
+        preco: Number(it.valor || 0)
+      }))
     };
 
     res.json({ item });
   } catch(err) {
-    if (err.message === 'bling_not_authorized') return res.status(401).json({ error: 'bling_not_authorized' });
-    console.error('[GET /bling/pedidos/:id]', err);
-    next(err);
+    console.error('[GET /bling/pedidos/:id]', err.message);
+    res.status(500).json({ error: err.message });
   }
 });
-
 
 // ── DEBUG: ver resposta bruta da API do Bling ────────────────────
 // GET /bling/debug/nfe/:id  (usar id interno do Bling, não o numero da NF)
@@ -1367,10 +1347,67 @@ app.get('/bling/debug/nfe/:id', async (req, res, next) => {
     res.json(raw);
   } catch(err) { next(err); }
 });
+// ── SUPER DEBUG: testa múltiplos endpoints e formatos ────────────
+app.get('/bling/debug/probe', async (req, res, next) => {
+  try {
+    const data = req.query.data || '2026-03-17';
+    const [y,m,d] = data.split('-');
+    const dBR  = `${d}/${m}/${y}`; // dd/mm/yyyy
+    const dISO = data;              // yyyy-mm-dd
+    const results = {};
+
+    // Testa 1: /nfe sem filtros (pega as mais recentes)
+    try {
+      const r = await blingFetch('/nfe?pagina=1&limite=3');
+      results.nfe_sem_filtro = { count: r.data?.length, primeiro: r.data?.[0] ? { id: r.data[0].id, numero: r.data[0].numero, data: r.data[0].dataEmissao } : null };
+    } catch(e) { results.nfe_sem_filtro = { erro: e.message }; }
+
+    // Testa 2: /nfe com data BR
+    try {
+      const r = await blingFetch(`/nfe?dataEmissaoInicial=${dBR}&dataEmissaoFinal=${dBR}&pagina=1&limite=3`);
+      results.nfe_data_BR = { count: r.data?.length, query: `${dBR}` };
+    } catch(e) { results.nfe_data_BR = { erro: e.message }; }
+
+    // Testa 3: /nfe com data ISO
+    try {
+      const r = await blingFetch(`/nfe?dataEmissaoInicial=${dISO}&dataEmissaoFinal=${dISO}&pagina=1&limite=3`);
+      results.nfe_data_ISO = { count: r.data?.length, query: `${dISO}` };
+    } catch(e) { results.nfe_data_ISO = { erro: e.message }; }
+
+    // Testa 4: /pedidos/vendas (endpoint alternativo)
+    try {
+      const r = await blingFetch(`/pedidos/vendas?dataInicial=${dBR}&dataFinal=${dBR}&pagina=1&limite=3`);
+      results.pedidos_vendas_BR = { count: r.data?.length };
+    } catch(e) { results.pedidos_vendas_BR = { erro: e.message }; }
+
+    // Testa 5: /pedidos/vendas sem filtro
+    try {
+      const r = await blingFetch('/pedidos/vendas?pagina=1&limite=3');
+      results.pedidos_vendas_sem_filtro = { count: r.data?.length, primeiro: r.data?.[0]?.id };
+    } catch(e) { results.pedidos_vendas_sem_filtro = { erro: e.message }; }
+
+    // Testa 6: ver campos disponíveis de uma NF se achar alguma
+    const qualquerNfe = results.nfe_sem_filtro?.primeiro;
+    if (qualquerNfe?.id) {
+      try {
+        const det = await blingFetch(`/nfe/${qualquerNfe.id}`);
+        const n = det.data || det;
+        results.nfe_detalhe_campos = Object.keys(n);
+        results.nfe_detalhe_itens_campo = n.itens ? `itens[${n.itens.length}]` : 'sem itens direto';
+        results.nfe_primeiro_item = n.itens?.[0] || null;
+      } catch(e) { results.nfe_detalhe = { erro: e.message }; }
+    }
+
+    res.json(results);
+  } catch(err) { next(err); }
+});
+
 app.get('/bling/debug/lista', async (req, res, next) => {
   try {
     const data = req.query.data || new Date().toISOString().split('T')[0];
-    const raw  = await blingFetch(`/nfe?dataEmissaoInicial=${data}&dataEmissaoFinal=${data}&situacao=100&pagina=1&limite=5`);
+    const [y,m,d] = data.split('-');
+    const dataBling = `${d}/${m}/${y}`;
+    const raw  = await blingFetch(`/nfe?dataEmissaoInicial=${dataBling}&dataEmissaoFinal=${dataBling}&pagina=1&limite=5`);
     // Retorna só id e numero para fácil leitura
     const resumo = (raw.data||[]).map(n => ({ id: n.id, numero: n.numero, contato: n.contato?.nome }));
     res.json({ resumo, raw_primeiro: raw.data?.[0] || null });
