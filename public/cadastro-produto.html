@@ -14,6 +14,7 @@
       padding: 20px;
       max-width: 1300px;
       margin: 0 auto;
+      
     }
     @media(max-width:900px){ .cad-layout{grid-template-columns:1fr;} }
 
@@ -212,11 +213,11 @@
 
         <!-- Abas de entrada -->
         <div style="display:flex;gap:0;border:1px solid var(--border-default);border-radius:var(--r-lg);overflow:hidden;margin-bottom:16px;">
-          <button class="entrada-tab active" id="tabPdf" onclick="switchEntrada('pdf')"
+          <button class="entrada-tab active" id="tabPdf" data-action="tab-pdf"
             style="flex:1;padding:12px;background:var(--depth-4);border:none;cursor:pointer;font-family:var(--font-body);font-size:13px;font-weight:700;color:var(--text-primary);border-right:1px solid var(--border-default);transition:all .15s;">
             📄 Importar ficha técnica (PDF)
           </button>
-          <button class="entrada-tab" id="tabMl" onclick="switchEntrada('ml')"
+          <button class="entrada-tab" id="tabMl" data-action="tab-ml"
             style="flex:1;padding:12px;background:var(--depth-3);border:none;cursor:pointer;font-family:var(--font-body);font-size:13px;font-weight:700;color:var(--text-muted);transition:all .15s;">
             🛒 Copiar anúncio do Mercado Livre
           </button>
@@ -237,24 +238,25 @@
         <!-- Painel ML -->
         <div id="painelMl" style="display:none;margin-bottom:16px;">
           <div style="background:var(--depth-3);border:1px solid var(--border-default);border-radius:var(--r-lg);padding:18px 20px;">
-            <div style="font-size:13px;font-weight:700;margin-bottom:4px;">Cole o código ou URL do anúncio</div>
+            <div style="font-size:13px;font-weight:700;margin-bottom:4px;">Cole o código, URL ou EAN do produto</div>
             <div style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">
-              Ex: <code style="background:var(--depth-5);padding:1px 5px;border-radius:4px;">MLB4523867291</code> ou a URL completa do produto no ML
+              Ex: <code style="background:var(--depth-5);padding:1px 5px;border-radius:4px;">MLB4523867291</code>,
+              URL completa do ML, ou EAN como <code style="background:var(--depth-5);padding:1px 5px;border-radius:4px;">7908238813092</code>
             </div>
             <div style="display:flex;gap:8px;">
-              <input type="text" id="mlbInput" placeholder="MLB4523867291 ou https://produto.mercadolivre.com.br/MLB-..."
+              <input type="text" id="mlbInput" placeholder="MLB4523867291, URL do produto ou EAN (13 dígitos)"
                 style="flex:1;background:var(--depth-4);border:1px solid var(--border-default);border-radius:var(--r-md);padding:9px 12px;color:var(--text-primary);font-family:var(--font-body);font-size:13px;outline:none;"
-                onkeydown="if(event.key==='Enter')buscarML()" autocomplete="off"/>
-              <button class="btn btn-primary" id="btnBuscarML" onclick="buscarML()" style="font-size:13px;white-space:nowrap;">
-                🔍 Buscar anúncio
+                autocomplete="off"/>
+              <button class="btn btn-primary" id="btnBuscarML" data-action="buscar-ml" style="font-size:13px;white-space:nowrap;">
+                🔍 Buscar
               </button>
             </div>
             <div id="mlStatus" style="display:none;margin-top:10px;font-size:12px;"></div>
           </div>
           <div id="mlFotos" style="display:none;margin-top:12px;background:var(--depth-3);border:1px solid var(--border-default);border-radius:var(--r-lg);padding:14px 16px;">
-            <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px;">📷 Fotos do anúncio original</div>
+            <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px;">📷 Fotos do anúncio — serão vinculadas ao produto</div>
             <div id="mlFotosGrid" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
-            <div style="font-size:11px;color:var(--text-muted);margin-top:8px;">As fotos serão vinculadas ao produto automaticamente após o cadastro.</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:8px;">As fotos serão salvas automaticamente no produto após o cadastro.</div>
           </div>
         </div>
 
@@ -363,7 +365,7 @@
               <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">
                 Preencha SKU e Nome primeiro, depois clique para gerar título otimizado e descrições para ML/Shopee.
               </div>
-              <button class="btn btn-primary btn-sm" id="btnGerarTexto" onclick="gerarTextoIA()" style="font-size:12px;">
+              <button class="btn btn-primary btn-sm" id="btnGerarTexto" data-action="gerar-ia" style="font-size:12px;">
                 ✨ Gerar com IA
               </button>
             </div>
@@ -419,10 +421,10 @@
         </div>
 
         <!-- Botão publicar -->
-        <button class="btn btn-primary" id="btnPublicar" onclick="publicar()" style="width:100%;font-size:14px;padding:12px;margin-bottom:10px;">
+        <button class="btn btn-primary" id="btnPublicar" data-action="publicar" style="width:100%;font-size:14px;padding:12px;margin-bottom:10px;">
           🚀 Cadastrar e publicar no Bling
         </button>
-        <button class="btn btn-secondary" onclick="salvarSomenteLocal()" style="width:100%;font-size:13px;padding:10px;">
+        <button class="btn btn-secondary" id="btnSalvarLocal" data-action="salvar-local" style="width:100%;font-size:13px;padding:10px;">
           💾 Salvar só no sistema (sem Bling)
         </button>
 
@@ -536,19 +538,33 @@ function extrairCampos(texto){
   const t=texto.replace(/\s+/g,' ');
   const campos={};
 
-  // Nome do produto (linha após o logo da marca, antes de "Acessório" ou "Brinquedos")
-  const nomeMatch=t.match(/(?:Safety\s*1st|Tiny\s*Love|Cosco\s*Kids?|Buba|Maxi-Cosi|Chicco|Tutti\s*Baby|Vittak)\s+([\w\sÀ-ÿ\-\/]+?)\s*(?:Acessório|Brinquedo|em linha|novo|Preço)/i);
-  if(nomeMatch)campos.nome=nomeMatch[1].trim();
+  // ── Marca ────────────────────────────────────────────────────────────────
+  // Prioridade 1: sufixo " - Marca Nome" no título (ex: "Booster Moon Fix - Cosco Kids")
+  const marcaSufixo=t.match(/\b(?:Safety\s*1st|Tiny\s*Love|Cosco\s*Kids?|Buba|Maxi-Cosi|Chicco|Tutti\s*Baby|Vittak)/i);
+  if(marcaSufixo) campos.marca=marcaSufixo[0].trim();
 
-  // Marca pelo logo/nome no início
-  const marcaMatch=t.match(/^(Safety\s*1st|Tiny\s*Love|Cosco\s*Kids?|Buba|Maxi-Cosi|Chicco|Tutti\s*Baby|Vittak|Cosco)/i);
-  if(marcaMatch)campos.marca=marcaMatch[1].trim();
+  // ── Nome do produto ───────────────────────────────────────────────────────
+  // Padrão: "NomeProduto - Marca" no início, antes de subcategoria ou "novo"
+  // Captura tudo antes do traço + marca, ou antes de palavras-chave de layout
+  const nomeMatch=t.match(/^([\w\sÀ-ÿ\-\/]+?)\s*-\s*(?:Safety\s*1st|Tiny\s*Love|Cosco\s*Kids?|Buba|Maxi-Cosi|Chicco|Tutti\s*Baby|Vittak)/i);
+  if(nomeMatch) campos.nome=nomeMatch[1].trim();
+  else {
+    // Fallback: texto antes de "Cadeira|Carrinho|Bebê|Acessório|novo|Preço"
+    const nomeFallback=t.match(/^([\w\sÀ-ÿ\-\/]+?)\s+(?:Cadeira|Carrinho|Bebê|Acessório|Brinquedo|novo|Preço)/i);
+    if(nomeFallback) campos.nome=nomeFallback[1].trim();
+  }
 
-  // SKU / Totvs (padrão: letras+números, 6-12 chars, ex: IMP02688, CAX00756)
-  const skuMatch=t.match(/(?:Totvs|SKU)[^\d]*([A-Z]{2,4}\d{4,8})/);
-  if(skuMatch)campos.sku=skuMatch[1];
+  // ── SKU / Totvs ───────────────────────────────────────────────────────────
+  // Padrão tabela SKU: "novo IMP02509 7908..." — pega o código Totvs na coluna
+  const skuMatch=t.match(/(?:Totvs|novo|usado)\s+([A-Z]{2,4}\d{4,8})\s+\d{13}/);
+  if(skuMatch) campos.sku=skuMatch[1];
+  else {
+    // Fallback: qualquer menção explícita de Totvs
+    const skuFallback=t.match(/Totvs[^\w]*([A-Z]{2,4}\d{4,8})/);
+    if(skuFallback) campos.sku=skuFallback[1];
+  }
 
-  // EAN unitário (13 dígitos sem 17 no início)
+  // ── EAN unitário (13 dígitos, não começa com 17) ─────────────────────────
   const eans=[];
   const eanReg=/\b(\d{13})\b/g;
   let m;
@@ -557,58 +573,90 @@ function extrairCampos(texto){
   }
   if(eans.length>0)campos.ean=eans[0];
 
-  // EAN caixa (começa com 17 ou 14 dígitos)
+  // ── EAN caixa (começa com 17) ─────────────────────────────────────────────
   const eanBoxMatch=t.match(/\b(17\d{12})\b/);
   if(eanBoxMatch)campos.eanBox=eanBoxMatch[1];
 
-  // NCM (8 dígitos)
+  // ── NCM ───────────────────────────────────────────────────────────────────
   const ncmMatch=t.match(/NCM\s*(\d{8})/);
   if(ncmMatch)campos.ncm=ncmMatch[1];
 
-  // Dimensões produto (A x L x P)
-  // Formatos: "5 x 15 x 1 cm" ou "15 x 82 x 6" ou "4 x 61 x 95"
-  const dimsMatch=t.match(/Dimensões\s+Externa[^(]*?\(A\s*x\s*L\s*x\s*P[^)]*\)\s*([\d,.]+)\s*[xX]\s*([\d,.]+)\s*[xX]\s*([\d,.]+)/i);
-  if(dimsMatch){
-    campos.altura=parseFloat(dimsMatch[1].replace(',','.'));
-    campos.largura=parseFloat(dimsMatch[2].replace(',','.'));
-    campos.profundidade=parseFloat(dimsMatch[3].replace(',','.'));
+  // ── Dimensões ─────────────────────────────────────────────────────────────
+  // Helper que parseia "N x N x N" com vírgula ou ponto
+  function parseDims(a,l,p){
+    return {
+      altura:       parseFloat(a.replace(',','.')),
+      largura:      parseFloat(l.replace(',','.')),
+      profundidade: parseFloat(p.replace(',','.')),
+    };
+  }
+  const NUM='([\\d,.]+)';
+  const SEP='\\s*[xX×]\\s*';
+
+  // 1. Dimensões da EMBALAGEM — "Medidas (A x L x P) 44 x 40 x 20 cm"
+  //    Usadas para o Bling (o que o vendedor despacha)
+  const dimsEmbMatch=t.match(
+    new RegExp(`Medidas?\\s*\\(A\\s*[xX]\\s*L\\s*[xX]\\s*P[^)]*\\)\\s*${NUM}${SEP}${NUM}${SEP}${NUM}`,'i')
+  );
+  if(dimsEmbMatch){
+    const d=parseDims(dimsEmbMatch[1],dimsEmbMatch[2],dimsEmbMatch[3]);
+    campos.altura=d.altura; campos.largura=d.largura; campos.profundidade=d.profundidade;
   }
 
-  // Peso do produto
-  const pesoMatch=t.match(/Peso\s+do\s+(?:[Pp]roduto|produto)\s*([\d,.]+)\s*(?:g\b|kg)?/);
+  // 2. Fallback: Dimensões EXTERNAS do produto — "Dimensões Externa do Produto (A x L x P | cm) 22 x 43,5 x 42,5"
+  //    Só usa se embalagem não foi encontrada
+  if(!campos.altura){
+    const dimsProdMatch=t.match(
+      new RegExp(`Dimens[oõ]es\\s+Externa[^(]*?\\(A\\s*[xX]\\s*L\\s*[xX]\\s*P[^)]*\\)\\s*${NUM}${SEP}${NUM}${SEP}${NUM}`,'i')
+    );
+    if(dimsProdMatch){
+      const d=parseDims(dimsProdMatch[1],dimsProdMatch[2],dimsProdMatch[3]);
+      campos.altura=d.altura; campos.largura=d.largura; campos.profundidade=d.profundidade;
+    }
+  }
+
+  // ── Peso líquido — "Peso do Produto 2 kg" ────────────────────────────────
+  const pesoMatch=t.match(/Peso\s+do\s+Produto\s*([\d,.]+)\s*(g|kg)?/i);
   if(pesoMatch){
     let p=parseFloat(pesoMatch[1].replace(',','.'));
-    // Se veio em gramas (>10 provavelmente g, não kg para produtos de bebê)
-    if(p>10)p=p/1000;
-    campos.pesoLiquido=p;
+    const u=(pesoMatch[2]||'').toLowerCase();
+    if(u==='g'||(!u&&p>10)) p=p/1000;
+    campos.pesoLiquido=+p.toFixed(3);
   }
 
-  // Peso bruto embalagem
-  const pesoBrutoMatch=t.match(/Peso\s*(?:\(Bruto\)|Bruto)[^0-9]*([\d,.]+)\s*kg/i);
-  if(pesoBrutoMatch)campos.pesoBruto=parseFloat(pesoBrutoMatch[1].replace(',','.'));
+  // ── Peso bruto — "Peso (Bruto) 2.3 kg" ───────────────────────────────────
+  // Aceita: "Peso (Bruto)", "Peso Bruto", com ou sem espaço antes do número
+  const pesoBrutoMatch=t.match(/Peso\s*\(?\s*Bruto\s*\)?\s*([\d,.]+)\s*(g|kg)?/i);
+  if(pesoBrutoMatch){
+    let pb=parseFloat(pesoBrutoMatch[1].replace(',','.'));
+    const u=(pesoBrutoMatch[2]||'').toLowerCase();
+    if(u==='g'||(!u&&pb>20)) pb=pb/1000;
+    campos.pesoBruto=+pb.toFixed(3);
+  }
 
-  // Itens por caixa (linha "Qtd. Filial" com valor 6 ou outro número)
-  const itensCxMatch=t.match(/em linha[^6]*(\d+)\s+6\b/);
-  if(itensCxMatch&&itensCxMatch[1]!=='1')campos.itensCaixa=parseInt(itensCxMatch[1]);
+  // ── Itens por caixa ───────────────────────────────────────────────────────
+  // Tabela SKU: coluna "Qtd." antes de "Filial" — pega o número entre Cor e final da linha
+  const itensCxMatch=t.match(/\d{13}\s+[\w\s]+\s+(\d+)\s+\d+\s*(?:$|Especifica)/);
+  if(itensCxMatch){
+    const n=parseInt(itensCxMatch[1]);
+    if(n>1)campos.itensCaixa=n;
+  }
 
-  // Preço anunciado
+  // ── Preço anunciado ───────────────────────────────────────────────────────
   const precoMatch=t.match(/Preço\s+Anunciado[:\s]*R\$\s*([\d,.]+)/i);
   if(precoMatch){
     const pv=parseFloat(precoMatch[1].replace('.','').replace(',','.'));
     if(pv>0)campos.preco=pv;
   }
 
-  // Descrição curta (primeira frase da Descrição Completa)
-  const descMatch=t.match(/Descrição\s+Completa\s+([^.!?]+[.!?])/i);
-  if(descMatch)campos.descCurta=descMatch[1].trim();
+  // ── Descrição curta (primeira frase da Descrição Completa) ───────────────
+  const descMatch=t.match(/Descrição\s+Completa\s+([^.!?]{20,}[.!?])/i);
+  if(descMatch)campos.descCurta=descMatch[1].trim().slice(0,180);
 
-  // Descrição longa (bloco maior)
-  const descLongaMatch=t.match(/Descrição\s+Completa\s+([\s\S]+?)(?:SKU|Especificações)/i);
+  // ── Descrição longa ───────────────────────────────────────────────────────
+  const descLongaMatch=t.match(/Descrição\s+Completa\s+([\s\S]+?)(?:\bSKU\b|\bEspecifica)/i);
   if(descLongaMatch){
-    campos.descLonga=descLongaMatch[1]
-      .replace(/\s+/g,' ')
-      .trim()
-      .slice(0,2000);
+    campos.descLonga=descLongaMatch[1].replace(/\s+/g,' ').trim().slice(0,2000);
   }
 
   return campos;
@@ -739,11 +787,16 @@ Gere em JSON (sem markdown):
     btn.classList.remove('btn-loading');btn.disabled=false;
   }
 }
-window.gerarTextoIA=gerarTextoIA;
 
 // ── Coletar dados do formulário ───────────────────────────────────────────
 function coletarDados(){
-  return{
+  // Coleta apenas as fotos que o usuário manteve selecionadas (data-selected="1")
+  const fotosGrid = document.getElementById('mlFotosGrid');
+  const mlFotos = fotosGrid
+    ? Array.from(fotosGrid.querySelectorAll('img[data-selected="1"]')).map(img => img.dataset.url).filter(Boolean)
+    : [];
+
+  return {
     sku:          document.getElementById('fSku').value.trim().toUpperCase(),
     nome:         document.getElementById('fNome').value.trim(),
     marca:        document.getElementById('fMarca').value.trim(),
@@ -752,16 +805,18 @@ function coletarDados(){
     ncm:          document.getElementById('fNcm').value.trim(),
     categoria:    document.getElementById('fCategoria').value,
     formato:      document.getElementById('fFormato').value,
-    preco:        parseFloat(document.getElementById('fPreco').value)||0,
-    altura:       parseFloat(document.getElementById('fAltura').value)||0,
-    largura:      parseFloat(document.getElementById('fLargura').value)||0,
-    profundidade: parseFloat(document.getElementById('fProfundidade').value)||0,
-    pesoLiquido:  parseFloat(document.getElementById('fPesoLiq').value)||0,
-    pesoBruto:    parseFloat(document.getElementById('fPesoBruto').value)||0,
-    itensPorCaixa:parseInt(document.getElementById('fItensCx').value)||1,
+    preco:        parseFloat(document.getElementById('fPreco').value)  || 0,
+    altura:       parseFloat(document.getElementById('fAltura').value) || 0,
+    largura:      parseFloat(document.getElementById('fLargura').value)|| 0,
+    profundidade: parseFloat(document.getElementById('fProfundidade').value) || 0,
+    pesoLiquido:  parseFloat(document.getElementById('fPesoLiq').value)  || 0,
+    pesoBruto:    parseFloat(document.getElementById('fPesoBruto').value) || 0,
+    itensPorCaixa: parseInt(document.getElementById('fItensCx').value) || 1,
     tagsRaw:      document.getElementById('fTags').value.trim(),
     descricaoCurta: document.getElementById('fDescCurta').value.trim(),
     descricaoLonga: document.getElementById('fDescLonga').value.trim(),
+    mlFotos,
+    mlbIdOrigem: window._mlbIdAtual || null,
   };
 }
 
@@ -772,7 +827,6 @@ function validar(d){
   return null;
 }
 
-// ── Publicar ──────────────────────────────────────────────────────────────
 async function publicar(){
   const d=coletarDados();
   const err=validar(d);
@@ -801,21 +855,21 @@ async function publicar(){
     btn.classList.remove('btn-loading');btn.disabled=false;
   }
 }
-window.publicar=publicar;
 
 async function salvarSomenteLocal(){
   const d=coletarDados();
   const err=validar(d);
   if(err){toast(err,'err');return;}
+  const btn=document.getElementById('btnSalvarLocal');
+  btn.classList.add('btn-loading');btn.disabled=true;
   try{
-    // Chama a mesma rota mas Bling vai falhar silenciosamente
     const res=await api('/produtos/cadastrar',{method:'POST',body:JSON.stringify({...d,_skipBling:true})});
     setStep(3,'ok','Salvo no sistema ✓');
     mostrarResultado(res);
     toast('Produto salvo no sistema','ok');
   }catch(e){toast('Erro: '+e.message,'err');}
+  finally{btn.classList.remove('btn-loading');btn.disabled=false;}
 }
-window.salvarSomenteLocal=salvarSomenteLocal;
 
 function setStep(n,state,txt){
   const icon=document.getElementById(`st${n}`);
@@ -825,22 +879,6 @@ function setStep(n,state,txt){
   label.textContent=txt;
 }
 
-function mostrarResultado(res){
-  const box=document.getElementById('resultBox');
-  box.style.display='block';
-  box.innerHTML=`
-    <div style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2);border-radius:var(--r-md);padding:14px 16px;">
-      <div style="font-weight:700;color:var(--accent-green);margin-bottom:6px;">✓ ${esc(res.sku)} cadastrado</div>
-      <div style="font-size:12px;color:var(--text-muted);">${esc(res.mensagem)}</div>
-      ${res.blingId?`<div style="font-size:11px;color:var(--text-muted);margin-top:4px;font-family:'Space Mono',monospace;">Bling ID: ${esc(String(res.blingId))}</div>`:''}
-      <div style="display:flex;gap:8px;margin-top:12px;">
-        <a href="/admin?sku=${encodeURIComponent(res.sku)}" class="btn btn-primary btn-sm" style="font-size:12px;">Adicionar fotos no Admin →</a>
-        <a href="/catalogo" class="btn btn-secondary btn-sm" style="font-size:12px;">Ver no Catálogo</a>
-        <button class="btn btn-secondary btn-sm" onclick="novoCadastro()" style="font-size:12px;">+ Novo produto</button>
-      </div>
-    </div>`;
-}
-
 function novoCadastro(){
   ['fSku','fMarca','fNome','fEan','fEanBox','fNcm','fPreco','fAltura','fLargura','fProfundidade','fPesoLiq','fPesoBruto','fTags','fDescCurta','fDescLonga']
     .forEach(id=>{ const el=document.getElementById(id); if(el)el.value=''; });
@@ -848,11 +886,38 @@ function novoCadastro(){
   document.getElementById('resultBox').style.display='none';
   document.getElementById('extractLog').style.display='none';
   document.getElementById('dropStatus').style.display='none';
+  // Reseta estado ML
+  document.getElementById('mlStatus').style.display='none';
+  document.getElementById('mlFotos').style.display='none';
+  document.getElementById('mlbInput').value='';
+  document.getElementById('mlFotosGrid').innerHTML='';
+  window._mlbIdAtual = null;
+  window._mlFotos    = [];
   [2,3].forEach(n=>setStep(n,'pending',n===2?'Criar produto no Bling':'Salvar no sistema'));
   atualizarPreview();
   window.scrollTo({top:0,behavior:'smooth'});
 }
-window.novoCadastro=novoCadastro;
+
+function mostrarResultado(res){
+  const box=document.getElementById('resultBox');
+  box.style.display='block';
+  const fotoInfo = (res.mlFotosCount > 0)
+    ? `<div style="font-size:11px;color:var(--accent-green);margin-top:4px;">📷 ${res.mlFotosCount} foto(s) vinculada(s)</div>`
+    : '';
+  box.innerHTML=`
+    <div style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2);border-radius:var(--r-md);padding:14px 16px;">
+      <div style="font-weight:700;color:var(--accent-green);margin-bottom:6px;">✓ ${esc(res.sku)} cadastrado</div>
+      <div style="font-size:12px;color:var(--text-muted);">${esc(res.mensagem)}</div>
+      ${res.blingId?`<div style="font-size:11px;color:var(--text-muted);margin-top:4px;font-family:'Space Mono',monospace;">Bling ID: ${esc(String(res.blingId))}</div>`:''}
+      ${fotoInfo}
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+        <a href="/admin?sku=${encodeURIComponent(res.sku)}" class="btn btn-primary btn-sm" style="font-size:12px;">Adicionar fotos no Admin →</a>
+        <a href="/catalogo" class="btn btn-secondary btn-sm" style="font-size:12px;">Ver no Catálogo</a>
+        <button class="btn btn-secondary btn-sm" id="btnNovoCadastro" style="font-size:12px;">+ Novo produto</button>
+      </div>
+    </div>`;
+  document.getElementById('btnNovoCadastro').addEventListener('click', novoCadastro);
+}
 
 // ── Troca de aba de entrada ──────────────────────────────────────────────────
 function switchEntrada(aba){
@@ -865,30 +930,112 @@ function switchEntrada(aba){
   document.getElementById('painelPdf').style.display = aba==='pdf'?'':'none';
   document.getElementById('painelMl').style.display  = aba==='ml'?'':'none';
 }
-window.switchEntrada=switchEntrada;
+
+// ── Identificar tipo de input do usuário ─────────────────────────────────────
+// Retorna { tipo: 'mlb'|'ean', valor: string } ou null se inválido
+function identificarInputML(raw){
+  const s = raw.trim();
+  // URL ou código MLB
+  const urlMatch = s.match(/MLB[-]?(\d{6,15})/i);
+  if(urlMatch) return { tipo:'mlb', valor:'MLB'+urlMatch[1] };
+  // Código direto MLB
+  if(/^MLB\d{6,15}$/i.test(s.replace(/-/g,'')))
+    return { tipo:'mlb', valor:s.toUpperCase().replace(/-/g,'') };
+  // Só números sem MLB
+  if(/^\d{6,15}$/.test(s)){
+    // EAN: 8, 12, 13 ou 14 dígitos
+    if([8,12,13,14].includes(s.length)) return { tipo:'ean', valor:s };
+    // MLB sem prefixo: 10-12 dígitos → adiciona MLB
+    if(s.length>=10 && s.length<=12) return { tipo:'mlb', valor:'MLB'+s };
+  }
+  return null;
+}
+
+// ── Chamadas diretas à API pública do ML (client-side) ───────────────────────
+// O ML bloqueia IPs de datacenter (Railway/AWS) com 403.
+// A API pública permite CORS de browsers — então chamamos direto do cliente.
+const ML_API = 'https://api.mercadolibre.com';
+
+async function mlGet(url) {
+  const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({}));
+    const msg = body?.message || body?.error || `HTTP ${r.status}`;
+    throw new Error(msg);
+  }
+  return r.json();
+}
+
+// Busca item + descrição em paralelo direto do browser
+async function mlFetchItem(mlbId) {
+  const [itemResult, descResult] = await Promise.allSettled([
+    mlGet(`${ML_API}/items/${mlbId}`),
+    mlGet(`${ML_API}/items/${mlbId}/description`),
+  ]);
+  if (itemResult.status === 'rejected') throw new Error(itemResult.reason?.message || 'Anúncio não encontrado');
+  return {
+    item:      itemResult.value,
+    descricao: descResult.status === 'fulfilled' ? descResult.value : null,
+  };
+}
+
+// Busca por EAN: tenta /products/search (catálogo) e /sites/MLB/search em paralelo
+async function mlBuscarPorEAN(ean) {
+  const [catalogResult, searchResult] = await Promise.allSettled([
+    mlGet(`${ML_API}/products/search?site_id=MLB&q=${ean}&limit=5`),
+    mlGet(`${ML_API}/sites/MLB/search?q=${ean}&limit=5`),
+  ]);
+
+  let mlbId = null;
+
+  if (catalogResult.status === 'fulfilled') {
+    for (const p of (catalogResult.value.results || [])) {
+      const id = p.buy_box_winner?.item_id || p.item_id;
+      if (id?.startsWith('MLB')) { mlbId = id; break; }
+    }
+  }
+  if (!mlbId && searchResult.status === 'fulfilled') {
+    for (const r of (searchResult.value.results || [])) {
+      if (r.id?.startsWith('MLB')) { mlbId = r.id; break; }
+    }
+  }
+  if (!mlbId) throw new Error(`Nenhum anúncio encontrado para o EAN ${ean} no Mercado Livre.`);
+
+  const { item, descricao } = await mlFetchItem(mlbId);
+  return { item, descricao, mlbIdEncontrado: mlbId };
+}
 
 // ── Buscar anúncio do ML ──────────────────────────────────────────────────────
 async function buscarML(){
   const raw = document.getElementById('mlbInput').value.trim();
-  if(!raw){toast('Cole o código MLB ou a URL do anúncio','err');return;}
+  if(!raw){toast('Cole o código MLB, URL ou EAN do produto','err');return;}
 
-  // Extrai o MLB do input (aceita URL ou código direto)
-  let mlbId = raw.replace(/-/g,'');
-  const urlMatch = raw.match(/MLB[-]?(\d+)/i);
-  if(urlMatch) mlbId = 'MLB' + urlMatch[1];
-  else if(/^\d+$/.test(raw)) mlbId = 'MLB' + raw;
-  else if(!mlbId.startsWith('MLB')) mlbId = 'MLB' + mlbId.replace(/[^0-9]/g,'');
+  const identificado = identificarInputML(raw);
+  if(!identificado){
+    toast('Formato não reconhecido. Use MLB + números, URL do ML, ou EAN de 8-14 dígitos.','err');
+    return;
+  }
 
   const status = document.getElementById('mlStatus');
   const btn = document.getElementById('btnBuscarML');
   status.style.display='block';
   status.innerHTML='<span style="color:var(--accent-blue);">🔍 Buscando anúncio…</span>';
-  btn.disabled=true;
+  btn.classList.add('btn-loading'); btn.disabled=true;
 
   try{
-    // Busca via proxy no servidor para evitar CORS
-    const d = await api('/produtos/ml-item/'+encodeURIComponent(mlbId));
+    let d, mlbIdFinal;
+
+    if(identificado.tipo === 'mlb'){
+      d = await mlFetchItem(identificado.valor);
+      mlbIdFinal = identificado.valor;
+    } else {
+      status.innerHTML='<span style="color:var(--accent-blue);">🔍 Buscando pelo EAN no ML…</span>';
+      d = await mlBuscarPorEAN(identificado.valor);
+      mlbIdFinal = d.mlbIdEncontrado;
+    }
+
     if(!d?.item) throw new Error('Anúncio não encontrado');
+    window._mlbIdAtual = mlbIdFinal;
 
     const campos = extrairCamposML(d.item, d.descricao);
     preencherFormulario(campos);
@@ -896,47 +1043,105 @@ async function buscarML(){
     // Mostra fotos encontradas
     if(d.item.pictures?.length){
       document.getElementById('mlFotos').style.display='block';
-      document.getElementById('mlFotosGrid').innerHTML = d.item.pictures.slice(0,8).map(p=>
-        `<img src="${esc(p.url.replace('-O.jpg','-I.jpg'))}" style="width:80px;height:80px;object-fit:cover;border-radius:var(--r-sm);border:1px solid var(--border-default);" onerror="this.src='${esc(p.url)}'">`
+      document.getElementById('mlFotosGrid').innerHTML = d.item.pictures.slice(0,12).map((p,i)=>`
+        <div style="position:relative;cursor:pointer;" data-foto-idx="${i}" title="Clique para remover da seleção">
+          <img src="${esc(p.url.replace('-O.jpg','-I.jpg'))}"
+            style="width:72px;height:72px;object-fit:cover;border-radius:var(--r-sm);border:2px solid var(--accent-green);transition:opacity .2s;"
+            onerror="this.src='${esc(p.url)}'" data-url="${esc(p.url)}" data-selected="1"/>
+          <div style="position:absolute;top:2px;right:2px;width:16px;height:16px;background:var(--accent-green);border-radius:50%;font-size:9px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;" class="foto-check">✓</div>
+        </div>`
       ).join('');
+
+      // Toggle seleção de foto
+      document.getElementById('mlFotosGrid').addEventListener('click', e=>{
+        const div = e.target.closest('[data-foto-idx]');
+        if(!div) return;
+        const img = div.querySelector('img');
+        const check = div.querySelector('.foto-check');
+        const selecionada = img.dataset.selected==='1';
+        img.dataset.selected = selecionada?'0':'1';
+        img.style.opacity = selecionada?'0.35':'1';
+        img.style.borderColor = selecionada?'var(--border-default)':'var(--accent-green)';
+        check.style.display = selecionada?'none':'flex';
+      });
     }
 
-    const n = Object.values(campos).filter(Boolean).length;
-    status.innerHTML=`<span style="color:var(--accent-green);">✓ ${n} campos extraídos do anúncio ${esc(mlbId)}</span>`;
+    const n = Object.values(campos).filter(v=>v!==''&&v!==null&&v!==undefined).length;
+    status.innerHTML=`<span style="color:var(--accent-green);">✓ ${n} campos extraídos — ${esc(mlbIdFinal)}</span>`;
     toast('Anúncio importado com sucesso!','ok');
   }catch(e){
-    status.innerHTML=`<span style="color:var(--accent-red);">Erro: ${esc(e.message)}</span>`;
+    status.innerHTML=`<span style="color:var(--accent-red);">✗ ${esc(e.message)}</span>`;
     toast('Erro: '+e.message,'err');
-  }finally{btn.disabled=false;}
+  }finally{
+    btn.classList.remove('btn-loading'); btn.disabled=false;
+  }
 }
-window.buscarML=buscarML;
 
 // ── Extrai campos do objeto retornado pela API do ML ──────────────────────────
+// Usa value_struct quando disponível para obter unidade correta
 function extrairCamposML(item, descricao){
   const campos={};
   campos.nome = item.title||'';
 
-  // Atributos do ML
   const attrs = item.attributes||[];
-  const attr = (id)=>attrs.find(a=>a.id===id)?.value_name||'';
-  campos.marca       = attr('BRAND');
-  campos.ean         = attr('GTIN') || attr('EAN');
-  campos.sku         = attr('SELLER_SKU');
-  campos.ncm         = '';
 
-  // Dimensões (em cm, ML retorna em mm — divide por 10)
-  const h = parseFloat(attr('PACKAGE_HEIGHT'))||0;
-  const w = parseFloat(attr('PACKAGE_WIDTH')) ||0;
-  const l = parseFloat(attr('PACKAGE_LENGTH'))||0;
-  // ML retorna em cm na maioria dos casos, mas pode vir em mm
-  const div = (h>200||w>200||l>200)?10:1;
-  if(h)campos.altura       = +(h/div).toFixed(1);
-  if(w)campos.largura      = +(w/div).toFixed(1);
-  if(l)campos.profundidade = +(l/div).toFixed(1);
+  // Helper: retorna value_name; se preferir numérico, usa value_struct
+  const attr     = (id)=>attrs.find(a=>a.id===id)?.value_name||'';
+  const attrNum  = (id)=>{
+    const a = attrs.find(x=>x.id===id);
+    if(!a) return null;
+    // value_struct tem { number, unit } — mais confiável que value_name
+    if(a.value_struct?.number != null) return { v: Number(a.value_struct.number), u: a.value_struct.unit||'' };
+    const n = parseFloat(a.value_name);
+    if(!isNaN(n)) return { v: n, u: '' };
+    return null;
+  };
 
-  // Peso (ML retorna em g — converte para kg)
-  const pesoG = parseFloat(attr('WEIGHT'))||parseFloat(attr('NET_WEIGHT'))||0;
-  if(pesoG) campos.pesoLiquido = +(pesoG/1000).toFixed(3);
+  campos.marca = attr('BRAND');
+  campos.ean   = attr('GTIN') || attr('EAN') || attr('EAN_NUMBER') || '';
+  campos.sku   = attr('SELLER_SKU') || '';
+  campos.ncm   = '';
+
+  // ── Dimensões ─────────────────────────────────────────────────────────────
+  // Prefere PACKAGE_ (embalagem), fallback para dimensão do produto
+  function normDim(attrId, fallbackId){
+    const s = attrNum(attrId) || attrNum(fallbackId);
+    if(!s) return null;
+    let val = s.v;
+    const u = s.u.toLowerCase();
+    // Converte para cm
+    if(u==='mm'||u==='milímetros'||u==='millimeters') val = val/10;
+    else if(u==='m'||u==='metros'||u==='meters')       val = val*100;
+    else if(!u||u==='cm'||u==='centímetros'||u==='centimeters') {/* já em cm */}
+    else if(val > 200) val = val/10; // heurística de segurança
+    return +val.toFixed(1);
+  }
+
+  const alt = normDim('PACKAGE_HEIGHT','HEIGHT');
+  const lar = normDim('PACKAGE_WIDTH','WIDTH');
+  const pro = normDim('PACKAGE_LENGTH','LENGTH');
+  if(alt) campos.altura       = alt;
+  if(lar) campos.largura      = lar;
+  if(pro) campos.profundidade = pro;
+
+  // ── Peso ─────────────────────────────────────────────────────────────────
+  function normPeso(attrId){
+    const s = attrNum(attrId);
+    if(!s) return null;
+    let val = s.v;
+    const u = s.u.toLowerCase();
+    if(u==='g'||u==='gramas'||u==='grams'||u==='gr') val = val/1000;
+    else if(u==='mg')                                 val = val/1000000;
+    else if(!u||u==='kg'||u==='quilogramas'||u==='kilograms') {/* já em kg */}
+    else if(val > 20) val = val/1000; // heurística: >20 provavelmente gramas
+    return +val.toFixed(3);
+  }
+
+  const pesoLiq = normPeso('NET_WEIGHT') || normPeso('WEIGHT');
+  const pesoBruto = normPeso('GROSS_WEIGHT') || normPeso('PACKAGE_WEIGHT');
+  if(pesoLiq)   campos.pesoLiquido = pesoLiq;
+  if(pesoBruto) campos.pesoBruto   = pesoBruto;
+  else if(pesoLiq) campos.pesoBruto = pesoLiq; // fallback: assume bruto ≈ líquido se não vier
 
   campos.preco = item.price||0;
 
@@ -944,15 +1149,24 @@ function extrairCamposML(item, descricao){
   if(descricao?.plain_text) campos.descLonga = descricao.plain_text.slice(0,2000);
   else if(descricao?.text)  campos.descLonga = descricao.text.replace(/<[^>]+>/g,'').slice(0,2000);
   if(campos.descLonga){
-    const primeiraFrase = campos.descLonga.match(/^[^.!?]+[.!?]/);
-    if(primeiraFrase) campos.descCurta = primeiraFrase[0].trim();
+    const primeiraFrase = campos.descLonga.match(/^[^.!?]{20,}[.!?]/);
+    if(primeiraFrase) campos.descCurta = primeiraFrase[0].trim().slice(0,180);
   }
 
-  // Salva as fotos para usar depois
+  // Salva fotos para envio no cadastro (todas — usuário deseleciona o que não quer)
   window._mlFotos = (item.pictures||[]).map(p=>p.url);
 
   return campos;
 }
+
+// ── Bind de eventos via addEventListener (sem inline onclick) ─────────────────
+document.getElementById('btnBuscarML').addEventListener('click', buscarML);
+document.getElementById('mlbInput').addEventListener('keydown', e=>{ if(e.key==='Enter') buscarML(); });
+document.getElementById('tabPdf').addEventListener('click', ()=>switchEntrada('pdf'));
+document.getElementById('tabMl').addEventListener('click',  ()=>switchEntrada('ml'));
+document.getElementById('btnGerarTexto').addEventListener('click', gerarTextoIA);
+document.getElementById('btnPublicar').addEventListener('click', publicar);
+document.getElementById('btnSalvarLocal').addEventListener('click', salvarSomenteLocal);
 
 // ── Campos obrigatórios com placeholder amarelo ───────────────────────────────
 const CAMPOS_OBRIGATORIOS = ['fSku','fMarca','fNome'];

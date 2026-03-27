@@ -18,6 +18,7 @@ const admin = require('firebase-admin');
 
 const { google } = require('googleapis');
 
+
 function safeTrim(v) {
   return (v ?? '').toString().trim();
 }
@@ -1749,6 +1750,14 @@ const BLING_TOKEN_URL     = 'https://www.bling.com.br/Api/v3/oauth/token';
 const BLING_AUTH_URL      = 'https://www.bling.com.br/Api/v3/oauth/authorize';
 const BLING_API_BASE      = 'https://www.bling.com.br/Api/v3';
 
+// ── Mercado Livre OAuth constants ─────────────────────────────────────────────
+const ML_CLIENT_ID     = process.env.ML_CLIENT_ID     || '';
+const ML_CLIENT_SECRET = process.env.ML_CLIENT_SECRET || '';
+const ML_REDIRECT_URI  = process.env.ML_REDIRECT_URI  || '';
+const ML_TOKEN_URL     = 'https://api.mercadolibre.com/oauth/token';
+const ML_AUTH_URL      = 'https://auth.mercadolivre.com.br/authorization';
+const ML_API_BASE      = 'https://api.mercadolibre.com';
+
 // ── TOKEN HELPERS ─────────────────────────────────────────────────
 async function blingGetToken() {
   const doc = await db.collection('bling_tokens').doc('main').get();
@@ -1882,6 +1891,11 @@ app.post('/produtos/cadastrar', async (req, res, next) => {
     }
 
     // ── 3. Salva no Firestore ──────────────────────────────────────────
+    // Fotos do ML: aceita array de URLs externas enviado pelo frontend
+    const mlFotos = Array.isArray(b.mlFotos)
+      ? b.mlFotos.map(u => safeTrim(u)).filter(u => u.startsWith('http')).slice(0, 12)
+      : [];
+
     const doc = {
       sku,
       name:         nome,
@@ -1889,7 +1903,7 @@ app.post('/produtos/cadastrar', async (req, res, next) => {
       ean:          safeTrim(b.ean)    || '',
       eanBox:       safeTrim(b.eanBox) || '',
       bin:          '',
-      images:       [],
+      images:       mlFotos,  // fotos do ML viram imagens iniciais do produto
       nameKeywords: [sku.toLowerCase(), ...nome.toLowerCase().split(/\s+/).filter(t => t.length >= 2), marca.toLowerCase()],
       weight:       Number(b.pesoLiquido)  || null,
       weightBruto:  Number(b.pesoBruto)    || null,
@@ -1905,17 +1919,27 @@ app.post('/produtos/cadastrar', async (req, res, next) => {
       descricaoCurta: safeTrim(b.descricaoCurta) || '',
       descricaoLonga: safeTrim(b.descricaoLonga)  || '',
       blingId:      blingId,
+      mlbIdOrigem:  safeTrim(b.mlbIdOrigem) || null,  // rastreabilidade: de qual MLB veio
       _cadastradoEm: nowMs(),
       updatedAtMs:   nowMs(),
     };
 
     await db.collection('products').doc(sku).set(doc, { merge: true });
 
+    // Se há fotos do ML, salva também no product_overrides para exibição nas telas de operação
+    if (mlFotos.length > 0) {
+      await db.collection('product_overrides').doc(sku).set({
+        stockPhotos: mlFotos,
+        updatedAtMs: nowMs(),
+      }, { merge: true });
+    }
+
     res.json({
       ok: true,
       sku,
       blingId,
       blingErro: blingErro || null,
+      mlFotosCount: mlFotos.length,
       mensagem: blingId
         ? `Produto ${sku} criado no Bling (id: ${blingId}) e salvo no sistema.`
         : `Produto ${sku} salvo no sistema. ${blingErro ? 'Bling: ' + blingErro : ''}`,
@@ -1947,40 +1971,162 @@ app.get('/produtos/categorias-bling', async (req, res, next) => {
   }
 });
 
+// ── Helpers ML ────────────────────────────────────────────────────────────────
+const ML_HEADERS = {
+  'Accept': 'application/json',
+  'User-Agent': 'Mozilla/5.0 (compatible; ExpedicaoPro/1.0)',
+};
+
+// fetch com timeout explícito — Railway mata conexões longas sem resposta
+async function fetchWithTimeout(url, opts = {}, timeoutMs = 12000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...opts, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Busca detalhes de um MLB + descrição em paralelo. Retorna { item, descricao }.
+async function mlFetchItem(mlbId) {
+  const [itemRes, descRes] = await Promise.allSettled([
+    fetchWithTimeout(`https://api.mercadolibre.com/items/${mlbId}`, { headers: ML_HEADERS }),
+    fetchWithTimeout(`https://api.mercadolibre.com/items/${mlbId}/description`, { headers: ML_HEADERS }),
+  ]);
+
+  // Log detalhado para diagnóstico
+  if (itemRes.status === 'rejected') {
+    const reason = itemRes.reason?.message || String(itemRes.reason);
+    console.error(`[mlFetchItem] fetch REJECTED para ${mlbId}:`, reason);
+    const isTimeout = reason.includes('abort') || reason.includes('timeout');
+    throw Object.assign(
+      new Error(isTimeout ? `Timeout ao buscar ${mlbId} — ML demorou mais de 12s.` : `Erro de rede ao buscar ${mlbId}: ${reason}`),
+      { statusCode: 502 }
+    );
+  }
+
+  const httpStatus = itemRes.value.status;
+  if (!itemRes.value.ok) {
+    console.error(`[mlFetchItem] HTTP ${httpStatus} para ${mlbId}`);
+    if (httpStatus === 404) throw Object.assign(new Error(`Anúncio ${mlbId} não encontrado (inativo ou inexistente).`), { statusCode: 404 });
+    const body = await itemRes.value.text().catch(() => '');
+    throw Object.assign(new Error(`ML retornou HTTP ${httpStatus} para ${mlbId}. Body: ${body.slice(0, 200)}`), { statusCode: 502 });
+  }
+
+  const item = await itemRes.value.json();
+  let descricao = null;
+  if (descRes.status === 'fulfilled' && descRes.value.ok) {
+    descricao = await descRes.value.json();
+  }
+  return { item, descricao };
+}
+
+// ── GET /produtos/ml-ping ─────────────────────────────────────────────────────
+// Rota de diagnóstico: testa conectividade do Railway → ML
+// Acesse: GET /produtos/ml-ping
+app.get('/produtos/ml-ping', async (req, res) => {
+  const start = Date.now();
+  const results = {};
+
+  // Teste 1: DNS + TCP para api.mercadolibre.com
+  try {
+    const r = await fetchWithTimeout('https://api.mercadolibre.com/sites/MLB', { headers: ML_HEADERS }, 8000);
+    results.api_ml = { ok: r.ok, status: r.status, ms: Date.now() - start };
+  } catch (e) {
+    results.api_ml = { ok: false, error: e.message, ms: Date.now() - start };
+  }
+
+  // Teste 2: item público conhecido
+  const t2 = Date.now();
+  try {
+    const r = await fetchWithTimeout('https://api.mercadolibre.com/items/MLB1939644618', { headers: ML_HEADERS }, 8000);
+    const body = r.ok ? await r.json() : await r.text();
+    results.item_test = { ok: r.ok, status: r.status, title: body?.title?.slice(0,40) || body?.slice?.(0,100), ms: Date.now() - t2 };
+  } catch (e) {
+    results.item_test = { ok: false, error: e.message, ms: Date.now() - t2 };
+  }
+
+  const allOk = Object.values(results).every(r => r.ok);
+  res.status(allOk ? 200 : 502).json({
+    ok: allOk,
+    totalMs: Date.now() - start,
+    nodeVersion: process.version,
+    results,
+  });
+});
+
 // ── GET /produtos/ml-item/:mlbId ──────────────────────────────────────────────
 // Proxy para a API pública do ML — evita CORS no frontend
 // Retorna item + descrição juntos
 app.get('/produtos/ml-item/:mlbId', async (req, res, next) => {
   try {
     const mlbId = safeTrim(req.params.mlbId).toUpperCase().replace(/-/g,'');
-    if (!mlbId.match(/^MLB\d+$/)) {
+    if (!mlbId.match(/^MLB\d{6,15}$/)) {
       return res.status(400).json({ error: 'Código MLB inválido. Use o formato MLB seguido de números.' });
     }
+    const result = await mlFetchItem(mlbId);
+    res.json(result);
+  } catch (err) {
+    if (err.statusCode === 404) return res.status(404).json({ error: err.message });
+    // Retorna o erro completo em vez de 500 genérico — facilita diagnóstico
+    console.error('[GET /produtos/ml-item]', err.message);
+    res.status(err.statusCode || 502).json({ error: err.message });
+  }
+});
 
-    // Busca item + descrição em paralelo
-    const [itemRes, descRes] = await Promise.allSettled([
-      fetch(`https://api.mercadolibre.com/items/${mlbId}`, {
-        headers: { 'Accept': 'application/json' }
-      }),
-      fetch(`https://api.mercadolibre.com/items/${mlbId}/description`, {
-        headers: { 'Accept': 'application/json' }
-      }),
+// ── GET /produtos/ml-busca-ean/:ean ───────────────────────────────────────────
+// Busca um anúncio pelo EAN/GTIN na API pública do ML (site MLB)
+// Estratégia: tenta /products/search (catálogo) e /search (buscador) em paralelo
+// Retorna o primeiro item ativo encontrado com item + descrição
+app.get('/produtos/ml-busca-ean/:ean', async (req, res, next) => {
+  try {
+    const ean = safeTrim(req.params.ean).replace(/\s+/g, '');
+    if (!/^\d{8,14}$/.test(ean)) {
+      return res.status(400).json({ error: 'EAN inválido. Use 8 a 14 dígitos numéricos.' });
+    }
+
+    // Tenta as duas APIs em paralelo — products/search (catálogo) costuma ser mais preciso
+    const [catalogRes, searchRes] = await Promise.allSettled([
+      fetchWithTimeout(`https://api.mercadolibre.com/products/search?site_id=MLB&q=${ean}&limit=5`, { headers: ML_HEADERS }),
+      fetchWithTimeout(`https://api.mercadolibre.com/sites/MLB/search?q=${ean}&limit=5`, { headers: ML_HEADERS }),
     ]);
 
-    if (itemRes.status === 'rejected' || !itemRes.value.ok) {
-      return res.status(404).json({ error: `Anúncio ${mlbId} não encontrado ou indisponível.` });
+    let mlbId = null;
+
+    // 1. Tenta catálogo de produtos (mais preciso para EAN)
+    if (catalogRes.status === 'fulfilled' && catalogRes.value.ok) {
+      const data = await catalogRes.value.json();
+      const produtos = data.results || [];
+      // Cada resultado do catálogo tem um buy_box_winner com item_id
+      for (const p of produtos) {
+        const id = p.buy_box_winner?.item_id || p.item_id;
+        if (id && id.startsWith('MLB')) { mlbId = id; break; }
+      }
     }
 
-    const item = await itemRes.value.json();
-
-    let descricao = null;
-    if (descRes.status === 'fulfilled' && descRes.value.ok) {
-      descricao = await descRes.value.json();
+    // 2. Fallback: buscador padrão
+    if (!mlbId && searchRes.status === 'fulfilled' && searchRes.value.ok) {
+      const data = await searchRes.value.json();
+      const resultados = data.results || [];
+      for (const r of resultados) {
+        if (r.id && r.id.startsWith('MLB') && r.condition !== 'not_specified') {
+          mlbId = r.id; break;
+        }
+      }
     }
 
-    res.json({ item, descricao });
+    if (!mlbId) {
+      return res.status(404).json({ error: `Nenhum anúncio ativo encontrado para o EAN ${ean} no Mercado Livre.` });
+    }
+
+    // Busca detalhes completos do MLB encontrado
+    const result = await mlFetchItem(mlbId);
+    res.json({ ...result, mlbIdEncontrado: mlbId });
+
   } catch (err) {
-    console.error('[GET /produtos/ml-item]', err);
+    if (err.statusCode === 404) return res.status(404).json({ error: err.message });
+    console.error('[GET /produtos/ml-busca-ean]', err);
     next(err);
   }
 });
@@ -2603,6 +2749,241 @@ app.patch('/api/transit/:id/received', async (req, res, next) => {
     next(err);
   }
 });
+
+// ════════════════════════════════════════════════════════════════════════════
+// MERCADO LIVRE — OAuth + token helpers + proxy routes
+// ════════════════════════════════════════════════════════════════════════════
+
+// ── Token helpers (espelho dos do Bling) ─────────────────────────────────────
+async function mlGetToken() {
+  const doc = await db.collection('ml_tokens').doc('main').get();
+  return doc.exists ? doc.data() : null;
+}
+async function mlSaveToken(d) {
+  const data = {
+    accessToken:  d.access_token,
+    expiresAt:    Date.now() + (d.expires_in || 21600) * 1000,
+    updatedAtMs:  Date.now(),
+  };
+  // refresh_token só vem no primeiro authorize (com offline_access)
+  // no refresh subsequente o ML pode omiti-lo — mantém o anterior
+  if (d.refresh_token) data.refreshToken = d.refresh_token;
+  await db.collection('ml_tokens').doc('main').set(data, { merge: true });
+}
+async function mlRefreshToken(refreshToken) {
+  const res = await fetch(ML_TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
+    body: new URLSearchParams({
+      grant_type:    'refresh_token',
+      client_id:     ML_CLIENT_ID,
+      client_secret: ML_CLIENT_SECRET,
+      refresh_token: refreshToken,
+    }).toString(),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`ML refresh failed: ${res.status} — ${body.slice(0, 200)}`);
+  }
+  return res.json();
+}
+async function mlEnsureToken() {
+  let tok = await mlGetToken();
+  if (!tok) throw Object.assign(new Error('ml_not_authorized'), { statusCode: 401 });
+  if (Date.now() > tok.expiresAt - 300_000) {
+    const refreshed = await mlRefreshToken(tok.refreshToken);
+    await mlSaveToken(refreshed);
+    tok = await mlGetToken();
+  }
+  return tok.accessToken;
+}
+
+// ── OAuth routes ─────────────────────────────────────────────────────────────
+
+// GET /ml/status → { authorized, expired, updatedAtMs? }
+app.get('/ml/status', async (req, res) => {
+  try {
+    const tok = await mlGetToken();
+    if (!tok) return res.json({ authorized: false });
+    res.json({ authorized: true, expired: Date.now() > tok.expiresAt, updatedAtMs: tok.updatedAtMs });
+  } catch (e) {
+    res.json({ authorized: false, error: e.message });
+  }
+});
+
+// GET /ml/auth → redireciona para URL de autorização do ML
+app.get('/ml/auth', (req, res) => {
+  if (!ML_CLIENT_ID) return res.status(500).json({ error: 'ML_CLIENT_ID não configurado' });
+  const p = new URLSearchParams({
+    response_type: 'code',
+    client_id:     ML_CLIENT_ID,
+    redirect_uri:  ML_REDIRECT_URI,
+    state:         'expedicao_pro',
+    scope:         'offline_access read write',
+  });
+  res.redirect(`${ML_AUTH_URL}?${p}`);
+});
+
+// GET /ml/callback → troca code por token, salva no Firestore
+app.get('/ml/callback', async (req, res) => {
+  const { code, error } = req.query;
+  if (error || !code) return res.redirect('/bling?error=ml_auth_denied');
+  try {
+    const tokenRes = await fetch(ML_TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
+      body: new URLSearchParams({
+        grant_type:    'authorization_code',
+        client_id:     ML_CLIENT_ID,
+        client_secret: ML_CLIENT_SECRET,
+        code,
+        redirect_uri:  ML_REDIRECT_URI,
+      }).toString(),
+    });
+    if (!tokenRes.ok) {
+      console.error('[ml/callback] token error:', await tokenRes.text());
+      return res.redirect('/bling?error=ml_token_failed');
+    }
+    await mlSaveToken(await tokenRes.json());
+    res.redirect('/bling?ml_success=1');
+  } catch (e) {
+    console.error('[ml/callback]', e);
+    res.redirect('/bling?error=ml_callback_error');
+  }
+});
+
+// POST /ml/disconnect → apaga ml_tokens/main do Firestore
+app.post('/ml/disconnect', async (req, res) => {
+  await db.collection('ml_tokens').doc('main').delete();
+  res.json({ ok: true });
+});
+
+// ── Proxy routes (agora com token autenticado) ────────────────────────────────
+
+// GET /ml/item/:mlbId — substitui /produtos/ml-item/:mlbId com auth
+app.get('/ml/item/:mlbId', async (req, res, next) => {
+  try {
+    const mlbId = safeTrim(req.params.mlbId).toUpperCase().replace(/-/g, '');
+    if (!mlbId.match(/^MLB\d{6,15}$/)) {
+      return res.status(400).json({ error: 'Código MLB inválido. Use o formato MLB seguido de números.' });
+    }
+
+    let accessToken = null;
+    try { accessToken = await mlEnsureToken(); } catch (_) { /* usa sem token se não autorizado */ }
+
+    const headers = { 'Accept': 'application/json', 'User-Agent': 'Mozilla/5.0 (compatible; ExpedicaoPro/1.0)' };
+    if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
+
+    const [itemRes, descRes] = await Promise.allSettled([
+      fetchWithTimeout(`${ML_API_BASE}/items/${mlbId}`, { headers }),
+      fetchWithTimeout(`${ML_API_BASE}/items/${mlbId}/description`, { headers }),
+    ]);
+
+    if (itemRes.status === 'rejected') {
+      throw Object.assign(new Error(`Erro de rede ao buscar ${mlbId}: ${itemRes.reason}`), { statusCode: 502 });
+    }
+    const httpStatus = itemRes.value.status;
+    if (httpStatus === 404) throw Object.assign(new Error(`Anúncio ${mlbId} não encontrado (inativo ou inexistente).`), { statusCode: 404 });
+    if (!itemRes.value.ok) throw Object.assign(new Error(`ML retornou HTTP ${httpStatus} para ${mlbId}.`), { statusCode: 502 });
+
+    const item      = await itemRes.value.json();
+    const descricao = descRes.status === 'fulfilled' && descRes.value.ok ? await descRes.value.json() : null;
+
+    res.json({ item, descricao });
+  } catch (err) {
+    console.error('[GET /ml/item]', err.message);
+    next(err);
+  }
+});
+
+// GET /ml/busca-ean/:ean — versão autenticada do /produtos/ml-busca-ean
+app.get('/ml/busca-ean/:ean', async (req, res, next) => {
+  try {
+    const ean = safeTrim(req.params.ean).replace(/\D/g, '');
+    if (!/^\d{8,14}$/.test(ean)) {
+      return res.status(400).json({ error: 'EAN inválido. Use 8 a 14 dígitos.' });
+    }
+
+    let accessToken = null;
+    try { accessToken = await mlEnsureToken(); } catch (_) { /* usa sem token */ }
+
+    const headers = { 'Accept': 'application/json', 'User-Agent': 'Mozilla/5.0 (compatible; ExpedicaoPro/1.0)' };
+    if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
+
+    const [catalogResult, searchResult] = await Promise.allSettled([
+      fetchWithTimeout(`${ML_API_BASE}/products/search?site_id=MLB&q=${ean}&limit=5`, { headers }),
+      fetchWithTimeout(`${ML_API_BASE}/sites/MLB/search?q=${ean}&limit=5`, { headers }),
+    ]);
+
+    let mlbId = null;
+    if (catalogResult.status === 'fulfilled' && catalogResult.value.ok) {
+      const data = await catalogResult.value.json();
+      for (const p of (data.results || [])) {
+        const id = p.buy_box_winner?.item_id || p.item_id;
+        if (id && id.startsWith('MLB')) { mlbId = id; break; }
+      }
+    }
+    if (!mlbId && searchResult.status === 'fulfilled' && searchResult.value.ok) {
+      const data = await searchResult.value.json();
+      for (const r of (data.results || [])) {
+        if (r.id && r.id.startsWith('MLB') && r.condition !== 'not_specified') { mlbId = r.id; break; }
+      }
+    }
+    if (!mlbId) return res.status(404).json({ error: `Nenhum anúncio encontrado para o EAN ${ean} no Mercado Livre.` });
+
+    // Reusa a rota interna via redirect interno (evita duplicar lógica)
+    const itemHeaders = { ...headers };
+    const [itemRes, descRes] = await Promise.allSettled([
+      fetchWithTimeout(`${ML_API_BASE}/items/${mlbId}`, { headers: itemHeaders }),
+      fetchWithTimeout(`${ML_API_BASE}/items/${mlbId}/description`, { headers: itemHeaders }),
+    ]);
+
+    if (itemRes.status === 'rejected' || !itemRes.value.ok) {
+      throw Object.assign(new Error(`Erro ao buscar item ${mlbId}`), { statusCode: 502 });
+    }
+    const item      = await itemRes.value.json();
+    const descricao = descRes.status === 'fulfilled' && descRes.value.ok ? await descRes.value.json() : null;
+
+    res.json({ item, descricao, mlbIdEncontrado: mlbId });
+  } catch (err) {
+    console.error('[GET /ml/busca-ean]', err.message);
+    next(err);
+  }
+});
+
+// GET /ml/diag — diagnóstico Railway → ML (versão autenticada)
+app.get('/ml/diag', async (req, res) => {
+  const results = {};
+  try {
+    const r = await fetchWithTimeout(`${ML_API_BASE}/sites/MLB`, {
+      headers: { 'Accept': 'application/json', 'User-Agent': 'Mozilla/5.0 (compatible; ExpedicaoPro/1.0)' },
+    }, 8000);
+    results.publicApi = { status: r.status, ok: r.ok };
+  } catch (e) {
+    results.publicApi = { error: e.message };
+  }
+
+  let accessToken = null;
+  try { accessToken = await mlEnsureToken(); } catch (e) { results.auth = { error: e.message }; }
+
+  if (accessToken) {
+    try {
+      const r = await fetchWithTimeout(`${ML_API_BASE}/users/me`, {
+        headers: { 'Authorization': `Bearer ${accessToken}`, 'Accept': 'application/json' },
+      }, 8000);
+      const body = await r.json().catch(() => ({}));
+      results.auth = { status: r.status, ok: r.ok, nickname: body.nickname || null };
+    } catch (e) {
+      results.auth = { error: e.message };
+    }
+  }
+
+  res.json(results);
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// FIM — Mercado Livre
+// ════════════════════════════════════════════════════════════════════════════
 
 // ---------------- Errors ----------------
 app.use((err, req, res, next) => {
