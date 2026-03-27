@@ -14,7 +14,6 @@
       padding: 20px;
       max-width: 1300px;
       margin: 0 auto;
-      
     }
     @media(max-width:900px){ .cad-layout{grid-template-columns:1fr;} }
 
@@ -27,6 +26,8 @@
       cursor: pointer;
       transition: all .2s;
       background: var(--depth-3);
+      display: block;
+    margin-bottom: 15px;
     }
     .drop-zone:hover, .drop-zone.over {
       border-color: var(--accent-blue);
@@ -951,59 +952,28 @@ function identificarInputML(raw){
   return null;
 }
 
-// ── Chamadas diretas à API pública do ML (client-side) ───────────────────────
-// O ML bloqueia IPs de datacenter (Railway/AWS) com 403.
-// A API pública permite CORS de browsers — então chamamos direto do cliente.
-const ML_API = 'https://api.mercadolibre.com';
+// ── Chamadas ao proxy server-side (Railway → ML com token OAuth) ──────────────
+// O ML bloqueia CORS quando o browser envia Authorization header.
+// Solução: browser chama /ml/* no Railway, Railway chama ML com Bearer token.
 
-async function mlGet(url) {
-  const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
+async function mlFetchItem(mlbId) {
+  const r = await fetch(`/ml/item/${mlbId}`, { headers: { 'Accept': 'application/json' } });
   if (!r.ok) {
     const body = await r.json().catch(() => ({}));
-    const msg = body?.message || body?.error || `HTTP ${r.status}`;
-    throw new Error(msg);
+    throw new Error(body?.error || `HTTP ${r.status}`);
   }
-  return r.json();
+  return r.json(); // já retorna { item, descricao }
 }
 
-// Busca item + descrição em paralelo direto do browser
-async function mlFetchItem(mlbId) {
-  const [itemResult, descResult] = await Promise.allSettled([
-    mlGet(`${ML_API}/items/${mlbId}`),
-    mlGet(`${ML_API}/items/${mlbId}/description`),
-  ]);
-  if (itemResult.status === 'rejected') throw new Error(itemResult.reason?.message || 'Anúncio não encontrado');
-  return {
-    item:      itemResult.value,
-    descricao: descResult.status === 'fulfilled' ? descResult.value : null,
-  };
-}
-
-// Busca por EAN: tenta /products/search (catálogo) e /sites/MLB/search em paralelo
 async function mlBuscarPorEAN(ean) {
-  const [catalogResult, searchResult] = await Promise.allSettled([
-    mlGet(`${ML_API}/products/search?site_id=MLB&q=${ean}&limit=5`),
-    mlGet(`${ML_API}/sites/MLB/search?q=${ean}&limit=5`),
-  ]);
-
-  let mlbId = null;
-
-  if (catalogResult.status === 'fulfilled') {
-    for (const p of (catalogResult.value.results || [])) {
-      const id = p.buy_box_winner?.item_id || p.item_id;
-      if (id?.startsWith('MLB')) { mlbId = id; break; }
-    }
+  const r = await fetch(`/ml/busca-ean/${ean}`, { headers: { 'Accept': 'application/json' } });
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({}));
+    throw new Error(body?.error || `HTTP ${r.status}`);
   }
-  if (!mlbId && searchResult.status === 'fulfilled') {
-    for (const r of (searchResult.value.results || [])) {
-      if (r.id?.startsWith('MLB')) { mlbId = r.id; break; }
-    }
-  }
-  if (!mlbId) throw new Error(`Nenhum anúncio encontrado para o EAN ${ean} no Mercado Livre.`);
-
-  const { item, descricao } = await mlFetchItem(mlbId);
-  return { item, descricao, mlbIdEncontrado: mlbId };
+  return r.json(); // já retorna { item, descricao, mlbIdEncontrado }
 }
+
 
 // ── Buscar anúncio do ML ──────────────────────────────────────────────────────
 async function buscarML(){

@@ -18,7 +18,6 @@ const admin = require('firebase-admin');
 
 const { google } = require('googleapis');
 
-
 function safeTrim(v) {
   return (v ?? '').toString().trim();
 }
@@ -2799,6 +2798,16 @@ async function mlEnsureToken() {
 }
 
 // ── OAuth routes ─────────────────────────────────────────────────────────────
+
+// GET /ml/token → retorna access_token para uso no browser (chamadas client-side)
+app.get('/ml/token', async (req, res) => {
+  try {
+    const token = await mlEnsureToken();
+    res.json({ access_token: token });
+  } catch (e) {
+    res.status(401).json({ error: e.message });
+  }
+});
 
 // GET /ml/status → { authorized, expired, updatedAtMs? }
 app.get('/ml/status', async (req, res) => {
