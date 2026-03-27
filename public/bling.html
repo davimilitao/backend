@@ -83,6 +83,16 @@
       padding:16px;text-align:center;font-size:12px;
       color:var(--text-muted);display:flex;align-items:center;justify-content:center;gap:8px;
     }
+    .sit-btn {
+      padding: 7px 12px; background: var(--depth-4); border: 1px solid var(--border-default);
+      border-radius: var(--r-sm); cursor: pointer; font-family: var(--font-body);
+      font-size: 12px; font-weight: 600; color: var(--text-secondary);
+      transition: all var(--transition-fast);
+    }
+    .sit-btn:hover { background: var(--depth-5); color: var(--text-primary); }
+    .sit-btn.active { background: rgba(59,130,246,.12); color: var(--accent-blue); border-color: rgba(59,130,246,.3); }
+    .sit-btn[data-sit="danfe"].active { background: rgba(16,185,129,.12); color: var(--accent-green); border-color: rgba(16,185,129,.3); }
+
     @keyframes spin{to{transform:rotate(360deg);}}
     .spin{display:inline-block;animation:spin .8s linear infinite;}
 
@@ -97,6 +107,7 @@
       padding:48px 32px;text-align:center;max-width:440px;margin:0 auto;
     }
   </style>
+  <script src="/auth-guard.js"></script>
 </head>
 <body>
 
@@ -143,6 +154,8 @@ function toast(msg,type='info'){const el=document.getElementById('toast');el.tex
 // ── ESTADO ──
 let NOTAS   = [];   // lista resumida das NFs
 let CLONADOS = new Set(JSON.parse(localStorage.getItem('bling_clonados')||'[]'));
+let SIT_SEL  = '5'; // 5=Autorizada Sem DANFE // A = Autorizadas Sem DANFE | all = todas
+let LOJA_SEL = 'all';   // all | ml | shopee
 let DATA_SEL = new Date().toISOString().split('T')[0];
 
 function saveClonados(){ localStorage.setItem('bling_clonados',JSON.stringify([...CLONADOS])); }
@@ -192,8 +205,27 @@ function renderMain(status){
           style="background:var(--depth-4);border:1px solid var(--border-default);border-radius:var(--r-md);padding:8px 12px;color:var(--text-primary);font-family:var(--font-body);font-size:13px;outline:none;"
           onchange="DATA_SEL=this.value;carregarNFs()" />
       </div>
-      <button class="btn btn-ghost btn-sm" onclick="carregarNFs()">⟳ Atualizar</button>
-      <div style="margin-left:auto;font-size:12px;color:var(--text-muted);" id="countLabel"></div>
+      <div class="field">
+        <label style="font-size:11px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.4px;">Filtro</label>
+        <div style="display:flex;gap:4px;">
+          <button class="sit-btn active" data-sit="5"   onclick="setSit('5')">📄 Sem DANFE</button>
+          <button class="sit-btn"        data-sit="7"   onclick="setSit('7')">🖨️ Emitida DANFE</button>
+          <button class="sit-btn"        data-sit="all" onclick="setSit('all')">Todas</button>
+        </div>
+      </div>
+      <div class="field">
+        <label style="font-size:11px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.4px;">Loja</label>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <button class="sit-btn active" data-loja="all"    onclick="setLoja('all')">Todas</button>
+          <button class="sit-btn" data-loja="ml"     onclick="setLoja('ml')">⬡ ML</button>
+          <button class="sit-btn" data-loja="mlfull" onclick="setLoja('mlfull')">⬡ ML Full</button>
+          <button class="sit-btn" data-loja="shopee" onclick="setLoja('shopee')">🛍️ Shopee</button>
+          <button class="sit-btn" data-loja="magalu" onclick="setLoja('magalu')">🛒 Magalu</button>
+          <button class="sit-btn" data-loja="tiktok" onclick="setLoja('tiktok')">🎵 TikTok</button>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-sm" style="align-self:flex-end;" onclick="carregarNFs()">⟳</button>
+      <div style="margin-left:auto;font-size:12px;color:var(--text-muted);align-self:flex-end;" id="countLabel"></div>
     </div>
 
     <div id="listaNFs" style="display:flex;flex-direction:column;gap:8px;">
@@ -219,7 +251,7 @@ async function carregarNFs(){
   lista.innerHTML=skeleton(6);
   document.getElementById('countLabel').textContent='';
   try{
-    const d=await api(`/bling/pedidos?data=${DATA_SEL}`);
+    const d=await api(`/bling/pedidos?data=${DATA_SEL}&situacao=${SIT_SEL}&loja=${LOJA_SEL}`);
     NOTAS=d.items||[];
     document.getElementById('countLabel').textContent=`${NOTAS.length} NF(s) encontrada(s)`;
     renderLista();
@@ -242,22 +274,30 @@ function renderLista(){
 
 function cardHtml(nf){
   const clonado=CLONADOS.has(String(nf.id));
-  const mktCls =nf.marketplace==='MERCADO_LIVRE'?'mkt-ml':nf.marketplace==='SHOPEE'?'mkt-shop':'mkt-other';
-  const mktLbl =nf.marketplace==='MERCADO_LIVRE'?'ML':nf.marketplace==='SHOPEE'?'SHOPEE':'OUTROS';
-  const valor  =Number(nf.valorTotal||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  const MKT_LABELS = {
+    'MERCADO_LIVRE': { cls:'mkt-ml',    lbl:'⬡ ML'     },
+    'SHOPEE':        { cls:'mkt-shop',  lbl:'🛍 Shopee' },
+    'MAGALU':        { cls:'mkt-other', lbl:'🛒 Magalu'  },
+    'TIKTOK':        { cls:'mkt-other', lbl:'🎵 TikTok'  },
+    'OUTROS':        { cls:'mkt-other', lbl:'OUTROS'    },
+  };
+  const mkt    = MKT_LABELS[nf.marketplace] || MKT_LABELS['OUTROS'];
+  const mktCls = mkt.cls;
+  const mktLbl = mkt.lbl;
+  const valor  = nf.valorTotal ? Number(nf.valorTotal).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}) : null;
 
   return `
     <div class="nf-card${clonado?' clonado':''}" id="nf-${nf.id}">
       <div class="nf-hdr" onclick="toggleNF(${nf.id})">
         <div>
           <div class="nf-num">NF ${esc(String(nf.numero||nf.id))}</div>
-          <div class="nf-sub">${esc(nf.dataEmissao||'')} · ${esc(nf.situacao||'')}</div>
+          <div class="nf-sub">${esc(nf.dataEmissao||'')} · ${esc(nf.situacao||'')}${nf.lojaNome?` · ${esc(nf.lojaNome)}`:''}</div>
         </div>
         <div style="min-width:0;">
           <div class="nf-cliente">${esc(nf.cliente?.nome||'Cliente')}</div>
         </div>
         <span class="mkt ${mktCls}">${mktLbl}</span>
-        <span class="nf-valor">${valor}</span>
+        ${nf.valorTotal ? `<span class="nf-valor">${valor}</span>` : ''}
         <span class="nf-chevron" id="chev-${nf.id}">▾</span>
       </div>
       <div class="nf-body" id="body-${nf.id}">
@@ -266,11 +306,17 @@ function cardHtml(nf){
         </div>
         <div class="nf-footer" id="footer-${nf.id}">
           ${clonado
-            ?`<span class="clonado-tag">✓ Já criado no sistema</span><a href="/pedidos" class="btn btn-ghost btn-sm">Ver fila →</a>`
-            :`<span style="font-size:11px;color:var(--text-muted);">Abra os itens para habilitar</span>
-              <button class="btn btn-primary btn-sm" disabled id="btn-clonar-${nf.id}" onclick="clonarNF(${nf.id})">
-                📥 Criar na Expedição
-              </button>`
+            ?`<span class="clonado-tag">✓ Já criado no sistema</span>
+              <a href="/pedidos" class="btn btn-ghost btn-sm">Ver fila →</a>`
+            :`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:1;">
+                ${nf.linkDanfe||nf.linkPDF
+                  ?`<a href="${nf.linkDanfe||nf.linkPDF}" target="_blank" class="btn btn-ghost btn-sm">🖨️ DANFE</a>`
+                  :''}
+                <span style="font-size:11px;color:var(--text-muted);flex:1;" id="hint-${nf.id}">Abra para habilitar</span>
+                <button class="btn btn-primary btn-sm" disabled id="btn-clonar-${nf.id}" onclick="clonarNF(${nf.id})">
+                  📥 Criar na Expedição
+                </button>
+              </div>`
           }
         </div>
       </div>
@@ -400,6 +446,18 @@ window.clonarNF=async function(id){
     toast(`Erro: ${e.message}`,'error');
     if(btn){ btn.disabled=false; btn.textContent='📥 Criar na Expedição'; }
   }
+};
+
+window.setSit=function(sit){
+  SIT_SEL=sit;
+  document.querySelectorAll('.sit-btn').forEach(b=>b.classList.toggle('active',b.dataset.sit===sit));
+  carregarNFs();
+};
+
+window.setLoja=function(loja){
+  LOJA_SEL=loja;
+  document.querySelectorAll('[data-loja]').forEach(b=>b.classList.toggle('active',b.dataset.loja===loja));
+  carregarNFs();
 };
 
 window.desconectar=async function(){

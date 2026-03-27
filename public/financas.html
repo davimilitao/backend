@@ -7,52 +7,60 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/erp.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
-    /* Layout específico de finanças: form lateral + tabela */
     .fin-layout {
       display: grid;
       grid-template-columns: 300px 1fr;
       gap: 20px;
       align-items: start;
     }
-    @media (max-width: 900px) {
-      .fin-layout { grid-template-columns: 1fr; }
-    }
+    @media (max-width: 900px) { .fin-layout { grid-template-columns: 1fr; } }
 
-    /* Status badges */
-    .s-pago     { color: var(--accent-green); font-weight: 700; font-size: 11px; }
+    /* Status */
+    .s-pago     { color: var(--accent-green);  font-weight: 700; font-size: 11px; }
     .s-pendente { color: var(--accent-orange); font-weight: 700; font-size: 11px; }
 
-    /* Tabs container vem do financas.js */
+    /* Abas de mês */
     .tabs-container {
-      display: flex;
-      gap: 0;
+      display: flex; gap: 0;
       border-bottom: 1px solid var(--border-default);
-      overflow-x: auto;
-      scrollbar-width: none;
-      flex-shrink: 0;
-      margin-bottom: 0;
+      overflow-x: auto; scrollbar-width: none; flex-shrink: 0;
     }
     .tabs-container::-webkit-scrollbar { display: none; }
-
-    /* tab-btn gerado pelo financas.js */
     .tab-btn {
-      padding: 10px 16px;
-      background: none;
-      border: none;
+      padding: 10px 16px; background: none; border: none;
       border-bottom: 2px solid transparent;
-      color: var(--text-secondary);
-      font-family: var(--font-body);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
+      color: var(--text-secondary); font-family: var(--font-body);
+      font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
       transition: all var(--transition-fast);
     }
     .tab-btn:hover { color: var(--text-primary); }
     .tab-btn.active { color: var(--accent-blue); border-bottom-color: var(--accent-blue); }
 
-    /* tabela gerada pelo financas.js */
+    /* Chips de categoria */
+    .cat-chips {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--depth-2);
+    }
+    .cat-chip {
+      padding: 5px 12px; border-radius: 999px;
+      border: 1px solid var(--border-default);
+      background: var(--depth-4);
+      color: var(--text-secondary);
+      font-family: var(--font-body); font-size: 11px; font-weight: 600;
+      cursor: pointer; white-space: nowrap;
+      transition: all var(--transition-fast);
+    }
+    .cat-chip:hover  { border-color: var(--accent-blue); color: var(--text-primary); }
+    .cat-chip.active {
+      background: var(--accent-blue); border-color: var(--accent-blue);
+      color: #fff;
+    }
+
+    /* Tabela */
     .modern-table { width: 100%; border-collapse: collapse; font-size: 13px; }
     .modern-table th {
       padding: 10px 14px; text-align: left;
@@ -62,33 +70,41 @@
       background: var(--depth-3);
     }
     .modern-table td {
-      padding: 11px 14px;
-      border-bottom: 1px solid var(--border-subtle);
+      padding: 11px 14px; border-bottom: 1px solid var(--border-subtle);
       color: var(--text-primary);
     }
     .modern-table tr:last-child td { border-bottom: none; }
     .modern-table tr:hover td { background: rgba(255,255,255,0.02); }
-
-    .table-container { overflow-x: auto; }
-
-    /* Dashboard cards */
-    .dashboard-cards {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-bottom: 0;
-    }
-    @media (max-width: 700px) { .dashboard-cards { grid-template-columns: 1fr; } }
-
-    .dash-card {
+    .modern-table th[onclick]:hover {
+      color: var(--text-primary);
       background: var(--depth-4);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--r-md);
-      padding: 12px 14px;
+    }
+
+    /* Botões de ação nas linhas */
+    .icon-btn {
+      background: none; border: none; cursor: pointer;
+      font-size: 15px; padding: 4px 5px; border-radius: 6px;
+      transition: background .15s, transform .1s;
+      line-height: 1;
+    }
+    .icon-btn:hover { transform: scale(1.15); }
+    .btn-pdf:hover    { background: rgba(59,130,246,.15); }
+    .btn-share:hover  { background: rgba(37,211,102,.15); }
+    .btn-delete:hover { background: rgba(255,68,102,.15); }
+
+    /* Dashboard */
+    .dashboard-cards {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+    }
+    @media (max-width: 700px) { .dashboard-cards { grid-template-columns: repeat(2,1fr); } }
+    .dash-card {
+      background: var(--depth-4); border: 1px solid var(--border-subtle);
+      border-radius: var(--r-md); padding: 12px 14px;
     }
     .dash-label { font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
-    .dash-value { font-family: 'Space Mono', monospace; font-size: 18px; font-weight: 700; margin-top: 4px; color: var(--text-primary); }
+    .dash-value { font-family: 'Space Mono', monospace; font-size: 17px; font-weight: 700; margin-top: 4px; color: var(--text-primary); }
 
+    /* Form */
     .form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
     .form-group label { font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
     .form-input {
@@ -99,18 +115,16 @@
     }
     .form-input:focus { border-color: var(--accent-blue); box-shadow: 0 0 0 3px rgba(59,130,246,.1); }
     .form-input option { background: var(--depth-4); }
-
     .btn-primary {
       width: 100%; padding: 10px; background: var(--accent-blue); color: #fff;
       border: none; border-radius: var(--r-md); font-family: var(--font-body);
-      font-size: 13px; font-weight: 700; cursor: pointer; transition: filter var(--transition-fast);
-      margin-top: 4px;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      transition: filter var(--transition-fast); margin-top: 4px;
     }
     .btn-primary:hover { filter: brightness(1.12); }
     .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
-
-    .dash-header { margin-bottom: 14px; }
   </style>
+  <script src="/auth-guard.js"></script>
 </head>
 <body>
 
@@ -139,9 +153,11 @@
             <div class="form-group">
               <label>Categoria</label>
               <select id="add-nome" class="form-input" required>
-                <option value="Transporte / Frete">Transporte / Frete</option>
-                <option value="Embalagens / Etiquetas">Embalagens / Etiquetas</option>
-                <option value="Outros">Outros</option>
+                <option value="Transporte / Frete">🚚 Transporte / Frete</option>
+                <option value="Transporte Flex">⚡ Transporte Flex</option>
+                <option value="Embalagens / Etiquetas">📦 Embalagens / Etiquetas</option>
+                <option value="Impostos">🏛️ Impostos</option>
+                <option value="Outros">📎 Outros</option>
               </select>
             </div>
             <div class="form-group">
@@ -163,47 +179,59 @@
           </form>
         </div>
 
-        <!-- COLUNA DIREITA: dashboard + tabela -->
+        <!-- COLUNA DIREITA: dashboard + filtros + tabela -->
         <div style="display:flex;flex-direction:column;gap:14px;">
 
-          <!-- Dashboard cards -->
-          <div class="dash-header">
-            <div class="dashboard-cards">
-              <div class="dash-card">
-                <div class="dash-label">Total Geral</div>
-                <div class="dash-value" id="dash-total">R$ 0,00</div>
-              </div>
-              <div class="dash-card">
-                <div class="dash-label">Total Pago</div>
-                <div class="dash-value" style="color:var(--accent-green)" id="dash-pago">R$ 0,00</div>
-              </div>
-              <div class="dash-card">
-                <div class="dash-label">Total Pendente</div>
-                <div class="dash-value" style="color:var(--accent-orange)" id="dash-pendente">R$ 0,00</div>
-              </div>
+          <!-- Dashboard — 4 cards, atualiza conforme filtros -->
+          <div class="dashboard-cards">
+            <div class="dash-card">
+              <div class="dash-label" id="dash-filter-label">Total Geral</div>
+              <div class="dash-value" id="dash-total">R$ 0,00</div>
+            </div>
+            <div class="dash-card">
+              <div class="dash-label">Total Pago</div>
+              <div class="dash-value" style="color:var(--accent-green)" id="dash-pago">R$ 0,00</div>
+            </div>
+            <div class="dash-card">
+              <div class="dash-label">Total Pendente</div>
+              <div class="dash-value" style="color:var(--accent-orange)" id="dash-pendente">R$ 0,00</div>
+            </div>
+            <div class="dash-card">
+              <div class="dash-label">Registros</div>
+              <div class="dash-value" style="color:var(--text-secondary)" id="dash-count">0</div>
             </div>
           </div>
 
-          <!-- Card com tabs + tabela -->
+          <!-- Card com abas + chips + tabela -->
           <div class="card" style="padding:0;overflow:hidden;">
-            <!-- Tabs geradas pelo financas.js -->
+
+            <!-- Abas de mês -->
             <div class="tabs-container" id="tabsContainer"></div>
 
-            <!-- Tabela gerada pelo financas.js -->
+            <!-- Chips de categoria -->
+            <div class="cat-chips" id="filtrosCategorias"></div>
+
+            <!-- Tabela -->
             <div class="table-container">
               <table class="modern-table">
                 <thead>
                   <tr>
-                    <th>Data</th>
+                    <th id="th-data"
+                        onclick="toggleOrdemData()"
+                        style="cursor:pointer;user-select:none;"
+                        title="Clique para ordenar">Data ↓</th>
                     <th>Categoria</th>
                     <th>Descrição</th>
                     <th>Valor</th>
                     <th>Status</th>
+                    <th style="width:36px;text-align:center;" title="PDF">📄</th>
+                    <th style="width:36px;text-align:center;" title="Compartilhar">📤</th>
+                    <th style="width:36px;text-align:center;" title="Apagar (admin)">🗑️</th>
                   </tr>
                 </thead>
                 <tbody id="listaDespesas">
                   <tr>
-                    <td colspan="5" style="text-align:center;padding:40px;color:var(--text-muted);">
+                    <td colspan="8" style="text-align:center;padding:40px;color:var(--text-muted);">
                       Carregando...
                     </td>
                   </tr>
@@ -219,6 +247,45 @@
 </div>
 
 <div class="toast" id="toast"></div>
+
+<!-- TEMPLATE PDF — oculto, preenchido via JS -->
+<div id="pdf-comprovante" style="display:none;font-family:Arial,sans-serif;padding:32px;max-width:600px;margin:0 auto;color:#111;">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px;padding-bottom:16px;border-bottom:2px solid #111;">
+    <div>
+      <div style="font-size:22px;font-weight:800;letter-spacing:-0.5px;">Universo Compra Certa</div>
+      <div style="font-size:12px;color:#555;margin-top:2px;">Expedição Pro — Comprovante de Despesa</div>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-size:11px;color:#777;" id="pdf-id-despesa">—</div>
+      <div style="font-size:11px;color:#777;" id="pdf-data-emissao">—</div>
+    </div>
+  </div>
+  <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:24px;">
+    <tr style="background:#f5f5f5;">
+      <td style="padding:10px 12px;font-weight:700;width:35%;border:1px solid #ddd;">Data do lançamento</td>
+      <td style="padding:10px 12px;border:1px solid #ddd;" id="pdf-campo-data">—</td>
+    </tr>
+    <tr>
+      <td style="padding:10px 12px;font-weight:700;border:1px solid #ddd;">Categoria</td>
+      <td style="padding:10px 12px;border:1px solid #ddd;" id="pdf-campo-categoria">—</td>
+    </tr>
+    <tr style="background:#f5f5f5;">
+      <td style="padding:10px 12px;font-weight:700;border:1px solid #ddd;">Descrição</td>
+      <td style="padding:10px 12px;border:1px solid #ddd;" id="pdf-campo-descricao">—</td>
+    </tr>
+    <tr>
+      <td style="padding:10px 12px;font-weight:700;border:1px solid #ddd;">Status</td>
+      <td style="padding:10px 12px;border:1px solid #ddd;" id="pdf-campo-status">—</td>
+    </tr>
+    <tr style="background:#111;color:#fff;">
+      <td style="padding:12px;font-weight:800;font-size:14px;border:1px solid #111;">Valor Total</td>
+      <td style="padding:12px;font-weight:800;font-size:18px;border:1px solid #111;" id="pdf-campo-valor">—</td>
+    </tr>
+  </table>
+  <div style="font-size:10px;color:#999;text-align:center;border-top:1px solid #eee;padding-top:12px;">
+    Documento gerado automaticamente pelo sistema Expedição Pro · Universo Compra Certa
+  </div>
+</div>
 
 <script src="/menu.js"></script>
 <script src="/financas.js"></script>

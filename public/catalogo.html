@@ -9,24 +9,12 @@
     :root {
       --bg:#0d1117; --surface:#161c2d; --s2:#1e2640; --s3:#242e4c;
       --line:rgba(255,255,255,0.07); --text:#e2e8f7; --muted:#7a85a0; --muted2:#4a5268;
-      --ml:#ffe600; --shop:#ff6633; --green:#00e676; --red:#ff4060;
-      --blue:#3d8bff; --warn:#ffb300; --purple:#a855f7;
+      --green:#00e676; --red:#ff4060; --blue:#3d8bff; --warn:#ffb300; --purple:#a855f7;
       --r:12px; --r2:18px;
     }
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
     html,body{height:100%;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;}
 
-    /* TOPBAR */
-    .topbar{display:none!important;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:var(--surface);border-bottom:1px solid var(--line);position:relative;flex-shrink:0;}
-    .topbar::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--ml),var(--blue),var(--shop));}
-    .brand{font-family:'Space Mono',monospace;font-weight:700;font-size:15px;color:var(--ml);letter-spacing:1px;}
-    .brand span{color:var(--muted);font-weight:400;}
-    .topbar-right{display:flex;gap:8px;align-items:center;}
-    .tlink{color:var(--blue);text-decoration:none;font-weight:700;font-size:13px;}
-    .tlink:hover{text-decoration:underline;}
-
-    /* LAYOUT */
-    .app{display:flex;flex-direction:column;height:100vh;}
     .body{display:grid;grid-template-columns:240px 1fr;flex:1;overflow:hidden;height:100%;min-height:0;}
 
     /* SIDEBAR */
@@ -37,75 +25,75 @@
     .search-wrap input:focus{border-color:rgba(61,139,255,.45);}
     .search-wrap input::placeholder{color:var(--muted2);}
     .search-ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;pointer-events:none;}
+    .search-clear{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer;display:none;line-height:1;}
+    .search-clear:hover{color:var(--text);}
 
     .filter-scroll{flex:1;overflow-y:auto;padding:0 12px 16px;}
     .filter-scroll::-webkit-scrollbar{width:3px;}
     .filter-scroll::-webkit-scrollbar-thumb{background:var(--s3);border-radius:2px;}
-
     .fg{margin-bottom:16px;}
     .fg-label{font-size:10px;font-weight:700;color:var(--muted2);text-transform:uppercase;letter-spacing:.6px;padding:8px 0 6px;display:flex;align-items:center;gap:6px;}
     .bling-tag{display:inline-flex;align-items:center;gap:3px;background:rgba(61,139,255,.1);border:1px solid rgba(61,139,255,.18);border-radius:999px;padding:1px 6px;font-size:9px;font-weight:700;color:var(--blue);}
     .bling-tag::before{content:'⬡';}
-
     .fc{display:flex;align-items:center;gap:7px;padding:5px 8px;border-radius:8px;cursor:pointer;transition:.15s;user-select:none;border:1px solid transparent;}
     .fc:hover{background:var(--s2);}
     .fc.on{background:var(--s2);border-color:rgba(61,139,255,.25);}
     .fc-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
     .fc-label{font-size:12px;font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
     .fc-count{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted2);background:var(--s3);padding:1px 5px;border-radius:999px;flex-shrink:0;}
-
     .clear-btn{font-size:11px;color:var(--blue);font-weight:700;cursor:pointer;padding:6px 8px;text-align:center;border-radius:8px;}
     .clear-btn:hover{background:var(--s2);}
 
     /* MAIN */
     .main{display:flex;flex-direction:column;overflow:hidden;background:var(--bg);}
-
-    .toolbar{padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);background:var(--surface);flex-shrink:0;}
+    .toolbar{padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);background:var(--surface);flex-shrink:0;}
     .toolbar-left{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
     .count-label{font-size:13px;color:var(--muted);}
     .count-label strong{font-family:'Space Mono',monospace;color:var(--text);}
-
     .af-wrap{display:flex;gap:5px;flex-wrap:wrap;}
     .af-chip{display:flex;align-items:center;gap:4px;background:rgba(61,139,255,.12);border:1px solid rgba(61,139,255,.25);border-radius:999px;padding:2px 8px 2px 10px;font-size:11px;font-weight:700;color:var(--blue);}
     .af-chip button{background:none;border:none;color:var(--blue);cursor:pointer;font-size:13px;line-height:1;padding:0;margin-left:2px;}
-
     .view-btns{display:flex;gap:4px;}
     .vb{background:var(--s2);border:1px solid var(--line);border-radius:8px;padding:5px 9px;cursor:pointer;font-size:15px;color:var(--muted);transition:.15s;}
     .vb.on{background:var(--s3);color:var(--text);}
 
     /* GRID */
-    .content{flex:1;overflow-y:auto;padding:16px 18px;}
+    .content{flex:1;overflow-y:auto;padding:14px 16px;}
     .content::-webkit-scrollbar{width:6px;}
     .content::-webkit-scrollbar-thumb{background:var(--s2);border-radius:3px;}
+    .prod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:12px;}
 
-    .prod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;}
-
-    .pc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);overflow:hidden;cursor:pointer;transition:.2s;}
+    /* Card sem foto — CTA de upload */
+    .pc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);overflow:hidden;cursor:pointer;transition:.2s;position:relative;}
     .pc:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(0,0,0,.4);border-color:rgba(255,255,255,.1);}
     .pc-img{width:100%;aspect-ratio:1;object-fit:cover;background:var(--s2);display:block;}
+    .pc-no-foto{width:100%;aspect-ratio:1;background:var(--s2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;position:relative;}
+    .pc-no-foto-icon{font-size:28px;opacity:.2;}
+    .pc-no-foto-cta{font-size:10px;font-weight:700;color:var(--blue);opacity:.7;letter-spacing:.3px;}
+    .pc-upload-overlay{position:absolute;inset:0;background:rgba(61,139,255,.12);border:2px dashed rgba(61,139,255,.4);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;opacity:0;transition:.2s;cursor:pointer;}
+    .pc-upload-overlay:hover,.pc-no-foto:hover .pc-upload-overlay{opacity:1;}
+    .pc-upload-overlay span{font-size:11px;font-weight:700;color:var(--blue);}
+    .pc-upload-input{display:none;}
     .pc-body{padding:9px 11px;}
     .pc-sku{font-family:'Space Mono',monospace;font-size:9px;color:var(--blue);font-weight:700;margin-bottom:3px;}
     .pc-name{font-size:12px;font-weight:700;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
     .pc-pills{display:flex;gap:3px;flex-wrap:wrap;margin-top:5px;}
     .pc-foot{padding:6px 11px;border-top:1px solid var(--line);background:var(--s2);display:flex;justify-content:space-between;align-items:center;}
-    .pc-stock{font-family:'Space Mono',monospace;font-size:11px;font-weight:700;}
-    .pc-stock.ok{color:var(--green);}
-    .pc-stock.low{color:var(--warn);}
-    .pc-stock.zero{color:var(--muted2);}
     .pc-dims{font-size:9px;color:var(--muted2);}
+    .pc-uploading{opacity:.5;pointer-events:none;}
 
     /* LIST */
     .prod-list{display:flex;flex-direction:column;gap:7px;}
     .pl{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);display:grid;grid-template-columns:56px 1fr auto;overflow:hidden;cursor:pointer;transition:.15s;}
     .pl:hover{border-color:rgba(255,255,255,.1);background:var(--s2);}
     .pl-img{width:56px;height:56px;object-fit:cover;background:var(--s2);display:block;}
+    .pl-no-foto{width:56px;height:56px;display:flex;align-items:center;justify-content:center;background:var(--s2);font-size:18px;opacity:.25;}
     .pl-info{padding:9px 13px;display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0;}
     .pl-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
     .pl-sku{font-family:'Space Mono',monospace;font-size:10px;color:var(--blue);font-weight:700;}
     .pl-name{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
     .pl-meta{display:flex;gap:5px;flex-wrap:wrap;align-items:center;}
     .pl-right{padding:9px 12px;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:3px;border-left:1px solid var(--line);background:var(--s2);min-width:80px;}
-    .pl-stock{font-family:'Space Mono',monospace;font-size:15px;font-weight:700;}
     .pl-dims{font-size:9px;color:var(--muted2);text-align:right;}
 
     /* PILLS */
@@ -121,7 +109,7 @@
     .lm-btn{background:var(--s2);border:1px solid var(--line);border-radius:var(--r);padding:12px 28px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:700;font-size:14px;color:var(--muted);transition:.15s;}
     .lm-btn:hover{background:var(--s3);color:var(--text);}
 
-    /* EMPTY / LOADING */
+    /* EMPTY */
     .state-msg{display:flex;flex-direction:column;align-items:center;justify-content:center;height:300px;gap:10px;color:var(--muted2);}
     .state-msg .icon{font-size:44px;opacity:.2;}
     .state-msg p{font-size:14px;}
@@ -141,6 +129,14 @@
     .modal-body{overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:14px;}
     .modal-photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
     .modal-photo{width:100%;aspect-ratio:1;object-fit:cover;border-radius:var(--r);border:1px solid var(--line);background:var(--s2);}
+
+    /* Zona de upload no modal */
+    .modal-upload-zone{border:2px dashed rgba(61,139,255,.3);border-radius:var(--r);padding:20px;text-align:center;cursor:pointer;transition:.2s;background:rgba(61,139,255,.04);}
+    .modal-upload-zone:hover{border-color:rgba(61,139,255,.6);background:rgba(61,139,255,.08);}
+    .modal-upload-zone input{display:none;}
+    .modal-upload-zone p{font-size:12px;color:var(--muted);margin-top:6px;}
+    .modal-upload-zone.uploading{opacity:.5;pointer-events:none;}
+
     .info-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;}
     .info-box{background:var(--s2);border-radius:var(--r);padding:9px 11px;}
     .info-lbl{font-size:9px;font-weight:700;color:var(--muted2);text-transform:uppercase;letter-spacing:.4px;}
@@ -149,18 +145,38 @@
     .info-val.green{color:var(--green);}
     .info-val.warn{color:var(--warn);}
     .info-val.red{color:var(--red);}
-    .info-val.muted{color:var(--muted);}
     .section-badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 9px;font-size:10px;font-weight:700;}
     .badge-bling{background:rgba(61,139,255,.1);border:1px solid rgba(61,139,255,.2);color:var(--blue);}
     .badge-system{background:rgba(0,230,118,.1);border:1px solid rgba(0,230,118,.2);color:var(--green);}
-    .modal-footer{padding:12px 18px;border-top:1px solid var(--line);background:var(--s2);display:flex;gap:8px;}
+    .modal-footer{padding:12px 18px;border-top:1px solid var(--line);background:var(--s2);display:flex;gap:8px;align-items:center;}
     .btn{padding:8px 14px;border-radius:var(--r);border:1px solid var(--line);cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:700;font-size:13px;transition:.15s;text-decoration:none;display:inline-flex;align-items:center;gap:5px;}
     .btn-primary{background:var(--blue);color:#fff;border-color:transparent;}
     .btn-primary:hover{filter:brightness(1.12);}
     .btn-ghost{background:var(--s3);color:var(--muted);}
     .btn-ghost:hover{color:var(--text);}
+    .btn-sm{padding:5px 10px;font-size:12px;}
+    .modal-no-foto-hint{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;}
+
+    /* Silenciado */
+    .pc-silenciado,.pl-silenciado{opacity:.32;filter:grayscale(.4);}
+    .pc-silenciado:hover,.pl-silenciado:hover{opacity:.55;}
+    .badge-silenciado{position:absolute;top:7px;left:7px;background:rgba(255,179,0,.15);border:1px solid rgba(255,179,0,.3);border-radius:999px;padding:2px 7px;font-size:9px;font-weight:700;color:var(--warn);z-index:2;}
+
+    /* Estoque zero */
+    .pc-zero-stock{opacity:.45;}
+    .pc-zero-stock:hover{opacity:.7;}
+    .badge-zero{position:absolute;top:7px;right:7px;background:rgba(255,64,96,.12);border:1px solid rgba(255,64,96,.2);border-radius:999px;padding:2px 6px;font-size:9px;font-weight:700;color:var(--red);z-index:2;}
+
+    /* Modal cadastro */
+    .form-field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;}
+    .form-field label{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;}
+    .form-field input,.form-field textarea,.form-field select{background:var(--s2);border:1px solid var(--line);border-radius:var(--r);padding:8px 11px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;outline:none;width:100%;}
+    .form-field input:focus,.form-field textarea:focus{border-color:rgba(61,139,255,.45);}
+    .form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    .modal-panel-lg{width:min(760px,100%);max-height:92vh;}
   </style>
   <link rel="stylesheet" href="/erp.css">
+  <script src="/auth-guard.js"></script>
 </head>
 <body>
 <div class="erp-layout">
@@ -168,52 +184,51 @@
   <main class="erp-main" style="overflow:hidden;display:flex;flex-direction:column;min-height:0;">
   <div class="body">
 
-    <!-- SIDEBAR FILTROS -->
     <div class="sidebar">
       <div class="sidebar-search">
         <div class="search-wrap">
           <span class="search-ico">🔍</span>
-          <input type="text" id="searchQ" placeholder="Buscar produto…" oninput="filter()" />
+          <input type="text" id="searchQ" placeholder="Buscar produto…" oninput="onSearch()" />
+          <button class="search-clear" id="searchClear" onclick="clearSearch()">×</button>
         </div>
       </div>
-
       <div class="filter-scroll">
-        <div class="fg" id="fg-marca">
-          <div class="fg-label">Marca</div>
+        <div class="fg" id="fg-marca"><div class="fg-label">Marca <span class="bling-tag">Bling</span></div></div>
+        <div class="fg" id="fg-modalidade"><div class="fg-label">Modalidade</div></div>
+        <div class="fg" id="fg-grupo"><div class="fg-label">Grupo</div></div>
+        <div class="fg" id="fg-foto">
+          <div class="fg-label">Foto</div>
+          <div class="fc" id="fc-sem-foto" data-filter="sem-foto">
+            <span class="fc-dot" style="background:var(--warn)"></span>
+            <span class="fc-label">Sem foto</span>
+            <span class="fc-count" id="count-sem-foto">–</span>
+          </div>
         </div>
-        <div class="fg" id="fg-modalidade">
-          <div class="fg-label">Modalidade</div>
-        </div>
-        <div class="fg" id="fg-grupo">
-          <div class="fg-label">Grupo</div>
-        </div>
-
         <div class="clear-btn" onclick="clearAll()">Limpar filtros</div>
       </div>
     </div>
 
-    <!-- MAIN -->
     <div class="main">
       <div class="toolbar">
         <div class="toolbar-left">
           <div class="count-label"><strong id="countNum">–</strong> produtos</div>
           <div class="af-wrap" id="afWrap"></div>
         </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="vb" id="btnSilenciados" onclick="toggleSilenciados()" title="Mostrar/ocultar silenciados" style="font-size:12px;padding:5px 10px;">🔇</button>
+          <button class="vb" onclick="abrirCadastro()" title="Cadastrar novo produto" style="font-size:12px;padding:5px 10px;color:var(--green);">＋ Produto</button>
+        </div>
         <div class="view-btns">
           <button class="vb on" id="vbGrid" onclick="setView('grid')" title="Grade">⊞</button>
           <button class="vb" id="vbList" onclick="setView('list')" title="Lista">☰</button>
         </div>
       </div>
-
-      <div class="content" id="content">
-        <!-- preenchido pelo JS -->
-      </div>
+      <div class="content" id="content"></div>
     </div>
 
   </div>
-</div>
-
   </main>
+</div>
 
 <!-- MODAL -->
 <div class="modal hidden" id="modal">
@@ -228,15 +243,30 @@
       <button class="modal-x" onclick="closeModal()">✕</button>
     </div>
     <div class="modal-body">
-      <div class="modal-photos" id="mPhotos"></div>
+      <!-- Fotos -->
+      <div id="mPhotosWrap">
+        <div class="modal-photos" id="mPhotos"></div>
+        <!-- Upload quando sem foto -->
+        <div id="mUploadZone" style="display:none;">
+          <label class="modal-upload-zone" id="mUploadLabel">
+            <input type="file" accept="image/*" id="mUploadInput" />
+            <div style="font-size:28px;opacity:.3;">📷</div>
+            <p>Este produto ainda não tem foto.<br>Clique aqui para adicionar a primeira.</p>
+          </label>
+          <div id="mUploadProgress" style="display:none;font-size:12px;color:var(--muted);text-align:center;padding:8px;">Enviando…</div>
+        </div>
+      </div>
+      <!-- Info Bling -->
       <div>
         <div style="margin-bottom:8px;"><span class="section-badge badge-bling">⬡ Dados do Bling — somente leitura</span></div>
         <div class="info-grid" id="mInfo"></div>
       </div>
+      <!-- Info Sistema -->
       <div id="mSystem" style="display:none;">
         <div style="margin-bottom:8px;"><span class="section-badge badge-system">● Dados do Sistema</span></div>
         <div class="info-grid" id="mSystemInfo"></div>
       </div>
+      <!-- Embalagens -->
       <div id="mEmb" style="display:none;flex-direction:column;gap:6px;">
         <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;">🎁 Embalagens compatíveis</div>
         <div id="mEmbList"></div>
@@ -245,269 +275,390 @@
     <div class="modal-footer">
       <a class="btn btn-primary" id="mAdminLink" href="#">✏️ Editar no Admin</a>
       <button class="btn btn-ghost" onclick="closeModal()">Fechar</button>
+      <div style="margin-left:auto;display:flex;gap:6px;align-items:center;">
+        <span id="mNoFotoHint" class="modal-no-foto-hint" style="display:none;">📷 Sem foto</span>
+        <button class="btn btn-ghost btn-sm" id="btnSilenciar" onclick="silenciarProduto()" title="Silenciar temporariamente">🔇</button>
+        <button class="btn btn-ghost btn-sm" id="btnExcluir" onclick="excluirProduto()" style="color:var(--red);" title="Excluir produto">🗑</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CADASTRO -->
+<div class="modal hidden" id="modalCadastro">
+  <div class="modal-bd" onclick="fecharCadastro()"></div>
+  <div class="modal-panel modal-panel-lg">
+    <div class="modal-hdr">
+      <div>
+        <div style="font-size:17px;font-weight:900;">Cadastrar novo produto</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:3px;">Preencha os dados básicos — você pode editar fotos e localização no Admin depois</div>
+      </div>
+      <button class="modal-x" onclick="fecharCadastro()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-field">
+          <label>SKU *</label>
+          <input id="cSku" type="text" placeholder="Ex: BEBACEPSEG01" autocomplete="off" />
+        </div>
+        <div class="form-field">
+          <label>Marca *</label>
+          <input id="cMarca" type="text" placeholder="Ex: Safety 1st" autocomplete="off" />
+        </div>
+      </div>
+      <div class="form-field">
+        <label>Nome completo *</label>
+        <input id="cNome" type="text" placeholder="Ex: Bebê Conforto Touring Evolution — Safety 1st" autocomplete="off" />
+      </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label>EAN (código de barras)</label>
+          <input id="cEan" type="text" placeholder="7891234567890" autocomplete="off" />
+        </div>
+        <div class="form-field">
+          <label>EAN Caixa</label>
+          <input id="cEanBox" type="text" placeholder="Código da caixa master" autocomplete="off" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label>Largura (cm)</label>
+          <input id="cLarg" type="number" step="0.1" min="0" placeholder="30" />
+        </div>
+        <div class="form-field">
+          <label>Altura (cm)</label>
+          <input id="cAlt" type="number" step="0.1" min="0" placeholder="45" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label>Profundidade (cm)</label>
+          <input id="cProf" type="number" step="0.1" min="0" placeholder="20" />
+        </div>
+        <div class="form-field">
+          <label>Peso líquido (kg)</label>
+          <input id="cPeso" type="number" step="0.01" min="0" placeholder="2.5" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label>Itens por caixa</label>
+          <input id="cItens" type="number" min="1" placeholder="1" />
+        </div>
+        <div class="form-field">
+          <label>Situação</label>
+          <select id="cSituacao">
+            <option value="Ativo">Ativo</option>
+            <option value="Inativo">Inativo</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-field">
+        <label>Tags (formato Bling: Grupo:X|Marca:Y|Modalidade:Z)</label>
+        <input id="cTags" type="text" placeholder="Grupo:Bebê|Marca:Safety 1st|Modalidade:FULL" autocomplete="off" />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="fecharCadastro()">Cancelar</button>
+      <button class="btn btn-primary" id="btnSalvarCadastro" onclick="salvarCadastro()">Cadastrar produto</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL JUSTIFICATIVA (excluir/silenciar) -->
+<div class="modal hidden" id="modalJustificativa">
+  <div class="modal-bd" onclick="fecharJustificativa()"></div>
+  <div class="modal-panel" style="width:min(420px,100%);">
+    <div class="modal-hdr">
+      <div style="font-size:15px;font-weight:900;" id="justTitulo">Justificativa</div>
+      <button class="modal-x" onclick="fecharJustificativa()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-field">
+        <label id="justLabel">Motivo</label>
+        <textarea id="justTexto" rows="3" placeholder="Descreva o motivo…" style="background:var(--s2);border:1px solid var(--line);border-radius:var(--r);padding:8px 11px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;outline:none;width:100%;resize:vertical;"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="fecharJustificativa()">Cancelar</button>
+      <button class="btn btn-primary" id="btnConfirmarJust" style="background:var(--red);border-color:transparent;">Confirmar</button>
     </div>
   </div>
 </div>
 
 <script>
 'use strict';
-
 const TK = 'expedicao_pro_terminal_id';
 function tid(){let i=localStorage.getItem(TK);if(!i){i=crypto.randomUUID();localStorage.setItem(TK,i);}return i;}
 
 async function api(path, opts={}){
-  const token = localStorage.getItem('expedicao_token')||'';
-  const res = await fetch(path,{...opts,headers:{'content-type':'application/json','x-terminal-id':tid(),'authorization':`Bearer ${token}`,...(opts.headers||{})}});
-  const d = await res.json().catch(()=>({}));
+  const token=localStorage.getItem('expedicao_token')||'';
+  const res=await fetch(path,{...opts,headers:{'content-type':'application/json','x-terminal-id':tid(),'authorization':`Bearer ${token}`,...(opts.headers||{})}});
+  const d=await res.json().catch(()=>({}));
   if(res.status===401){window.location.href='/login';return null;}
-  if(!res.ok) throw new Error(d.error||`HTTP ${res.status}`);
+  if(!res.ok)throw new Error(d.error||`HTTP ${res.status}`);
   return d;
 }
 
 function esc(s){return(s??'').toString().replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'})[m]);}
 
-// ── STATE ──
-let ALL = [];        // todos os produtos carregados
-let EMBS = [];       // embalagens
-let FILTERED = [];   // resultado dos filtros atual
-let PAGE = 48;       // quantos renderizar
-let VIEW = 'grid';
-let ACTIVE = { marca:new Set(), modalidade:new Set(), grupo:new Set() };
+let ALL=[], EMBS=[], FILTERED=[], PAGE=48, VIEW='grid';
+let ACTIVE={marca:new Set(),modalidade:new Set(),grupo:new Set()};
+let FILTER_SEM_FOTO=false;
+let _modalSku=null;
 
-// ── BOOT ──
-async function boot() {
+// ── BOOT ──────────────────────────────────────────────────────────────────
+async function boot(){
   showSkeleton();
-  try {
-    const [pd, ed] = await Promise.all([
-      api('/products/all'),
-      api('/embalagens/list'),
-    ]);
-    if (!pd) return;
-
-    ALL = (pd.items || []).map(parseTags);
-    EMBS = ed?.items || [];
-
+  try{
+    const [pd,ed]=await Promise.all([api('/products/all'),api('/embalagens/list')]);
+    if(!pd)return;
+    ALL=(pd.items||[]).map(parseTags);
+    EMBS=ed?.items||[];
     buildSidebar();
     filter();
-  } catch(e) {
-    document.getElementById('content').innerHTML =
+  }catch(e){
+    document.getElementById('content').innerHTML=
       `<div class="state-msg"><div class="icon">⚠️</div><p>Erro ao carregar: ${esc(e.message)}</p></div>`;
   }
 }
 
-// ── PARSE TAGS do Bling (formato: Grupo:X|Marca:Y|Modalidade:Z) ──
-function parseTags(p) {
-  const raw = p.tagsRaw || '';
-  const grupos = new Set(), marcas = new Set(), mods = new Set();
-  for (const block of raw.split(',')) {
-    for (const part of block.split('|')) {
-      const t = part.trim();
-      if      (t.startsWith('Grupo:'))      grupos.add(t.slice(6).trim());
-      else if (t.startsWith('Marca:'))      marcas.add(t.slice(6).trim());
-      else if (t.startsWith('Modalidade:')) mods.add(t.slice(11).trim());
+// ── PARSE TAGS ─────────────────────────────────────────────────────────────
+function parseTags(p){
+  const raw=p.tagsRaw||'';
+  const grupos=new Set(),marcas=new Set(),mods=new Set();
+  for(const block of raw.split(',')){
+    for(const part of block.split('|')){
+      const t=part.trim();
+      if(t.startsWith('Grupo:'))      grupos.add(t.slice(6).trim());
+      else if(t.startsWith('Marca:')) marcas.add(t.slice(6).trim());
+      else if(t.startsWith('Modalidade:')) mods.add(t.slice(11).trim());
     }
   }
-  // fallback: usa campo marca direto se não veio nas tags
-  // valida que não é CSS corrompido (ex: "letter-spacing: 0em")
-  const marcaClean = p.marca && !p.marca.includes(':') && !p.marca.includes(';') ? p.marca : '';
-  if (!marcas.size && marcaClean) marcas.add(marcaClean);
-  return { ...p, _grupos:[...grupos], _marcas:[...marcas], _mods:[...mods] };
+  const marcaClean=p.marca&&!p.marca.includes(':')&&!p.marca.includes(';')?p.marca:'';
+  if(!marcas.size&&marcaClean)marcas.add(marcaClean);
+  return{...p,_grupos:[...grupos],_marcas:[...marcas],_mods:[...mods]};
 }
 
-// ── SIDEBAR ──
-function buildSidebar() {
-  const marcaSet = new Set(), modSet = new Set(), grupoSet = new Set();
-  ALL.forEach(p => {
-    p._marcas.forEach(m => marcaSet.add(m));
-    p._mods.forEach(m => modSet.add(m));
-    p._grupos.forEach(g => grupoSet.add(g));
+function hasPhoto(p){
+  const ov=p.override||{};
+  return !!(ov.stockPhotos?.length||p.displayImage||p.images?.length);
+}
+
+// ── SIDEBAR ────────────────────────────────────────────────────────────────
+function buildSidebar(){
+  const marcaSet=new Set(),modSet=new Set(),grupoSet=new Set();
+  ALL.forEach(p=>{p._marcas.forEach(m=>marcaSet.add(m));p._mods.forEach(m=>modSet.add(m));p._grupos.forEach(g=>grupoSet.add(g));});
+  const brandColors={'Safety 1st':'#3d8bff','Maxi-Cosi':'#a855f7','Buba':'#f59e0b','Tiny Love':'#00e676','Tutti Baby':'#ff6633','Cosco Kids':'#ff4060','Vittak':'#06b6d4','Pet Ninho':'#84cc16','Genérica':'#7a85a0'};
+  const modColors={'FLEX':'#ffe600','FULL':'#3d8bff','Agência':'#00e676'};
+  fillGroup('fg-marca',[...marcaSet].sort(),'marca',brandColors);
+  fillGroup('fg-modalidade',[...modSet].sort(),'modalidade',modColors);
+  fillGroup('fg-grupo',[...grupoSet].sort(),'grupo',{});
+  // Contador sem foto
+  const semFoto=ALL.filter(p=>!hasPhoto(p)).length;
+  document.getElementById('count-sem-foto').textContent=semFoto;
+  document.getElementById('fc-sem-foto').addEventListener('click',()=>{
+    FILTER_SEM_FOTO=!FILTER_SEM_FOTO;
+    document.getElementById('fc-sem-foto').classList.toggle('on',FILTER_SEM_FOTO);
+    filter();
   });
-
-  const brandColors = {
-    'Safety 1st':'#3d8bff','Maxi-Cosi':'#a855f7','Buba':'#f59e0b',
-    'Tiny Love':'#00e676','Tutti Baby':'#ff6633','Cosco Kids':'#ff4060',
-    'Vittak':'#06b6d4','Pet Ninho':'#84cc16','Genérica':'#7a85a0'
-  };
-  const modColors = { 'FLEX':'#ffe600','FULL':'#3d8bff','Agência':'#00e676' };
-
-  fillGroup('fg-marca', [...marcaSet].sort(), 'marca', brandColors);
-  fillGroup('fg-modalidade', [...modSet].sort(), 'modalidade', modColors);
-  fillGroup('fg-grupo', [...grupoSet].sort(), 'grupo', {});
-
-  // chips de estoque removidos
 }
 
-function fillGroup(id, items, key, colors) {
-  const container = document.getElementById(id);
-  // mantém o label
-  const label = container.querySelector('.fg-label');
-  container.innerHTML = '';
+function fillGroup(id,items,key,colors){
+  const container=document.getElementById(id);
+  const label=container.querySelector('.fg-label');
+  container.innerHTML='';
   container.appendChild(label);
-
-  if (!items.length) { container.style.display = 'none'; return; }
-
-  for (const item of items) {
-    const count = ALL.filter(p => {
-      if (key === 'marca')      return p._marcas.includes(item);
-      if (key === 'modalidade') return p._mods.includes(item);
-      if (key === 'grupo')      return p._grupos.includes(item);
+  if(!items.length){container.style.display='none';return;}
+  for(const item of items){
+    const count=ALL.filter(p=>{
+      if(key==='marca')     return p._marcas.includes(item);
+      if(key==='modalidade')return p._mods.includes(item);
+      if(key==='grupo')     return p._grupos.includes(item);
       return false;
     }).length;
-
-    const color = colors[item] || 'var(--muted)';
-    const div = document.createElement('div');
-    div.className = 'fc';
-    div.dataset.key = key;
-    div.dataset.val = item;
-    div.innerHTML = `
-      <span class="fc-dot" style="background:${color}"></span>
-      <span class="fc-label">${esc(item)}</span>
-      <span class="fc-count">${count}</span>
-    `;
-    div.addEventListener('click', () => toggleFC(div));
+    const color=colors[item]||'var(--muted)';
+    const div=document.createElement('div');
+    div.className='fc';div.dataset.key=key;div.dataset.val=item;
+    div.innerHTML=`<span class="fc-dot" style="background:${color}"></span><span class="fc-label">${esc(item)}</span><span class="fc-count">${count}</span>`;
+    div.addEventListener('click',()=>toggleFC(div));
     container.appendChild(div);
   }
 }
 
-function toggleFC(el) {
-  const key = el.dataset.key;
-  const val = el.dataset.val;
-  const set = ACTIVE[key];
-  if (set.has(val)) set.delete(val);
-  else              set.add(val);
-  el.classList.toggle('on', set.has(val));
+function toggleFC(el){
+  const key=el.dataset.key,val=el.dataset.val,set=ACTIVE[key];
+  if(set.has(val))set.delete(val);else set.add(val);
+  el.classList.toggle('on',set.has(val));
   filter();
 }
 
-function clearAll() {
-  Object.values(ACTIVE).forEach(s => s.clear());
-  document.querySelectorAll('.fc').forEach(el => el.classList.remove('on'));
-  document.getElementById('searchQ').value = '';
+function clearAll(){
+  Object.values(ACTIVE).forEach(s=>s.clear());
+  FILTER_SEM_FOTO=false;
+  document.querySelectorAll('.fc').forEach(el=>el.classList.remove('on'));
+  document.getElementById('searchQ').value='';
+  document.getElementById('searchClear').style.display='none';
   filter();
 }
-window.clearAll = clearAll;
+window.clearAll=clearAll;
 
-// ── FILTER (client-side, instantâneo) ──
-function filter() {
-  const q = (document.getElementById('searchQ').value || '').toLowerCase().trim();
+// ── SEARCH ─────────────────────────────────────────────────────────────────
+function onSearch(){
+  const q=document.getElementById('searchQ').value;
+  document.getElementById('searchClear').style.display=q?'block':'none';
+  filter();
+}
+function clearSearch(){
+  document.getElementById('searchQ').value='';
+  document.getElementById('searchClear').style.display='none';
+  filter();
+}
 
-  FILTERED = ALL.filter(p => {
-    if (q) {
-      const hay = `${p.sku} ${p.name} ${p.ean}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    if (ACTIVE.marca.size      && ![...ACTIVE.marca].some(m => p._marcas.includes(m)))      return false;
-    if (ACTIVE.modalidade.size && ![...ACTIVE.modalidade].some(m => p._mods.includes(m)))    return false;
-    if (ACTIVE.grupo.size      && ![...ACTIVE.grupo].some(g => p._grupos.includes(g)))       return false;
-
+// ── FILTER ─────────────────────────────────────────────────────────────────
+function filter(){
+  const q=(document.getElementById('searchQ').value||'').toLowerCase().trim();
+  FILTERED=ALL.filter(p=>{
+    if(q){const hay=`${p.sku} ${p.name} ${p.ean} ${p._marcas.join(' ')}`.toLowerCase();if(!hay.includes(q))return false;}
+    if(ACTIVE.marca.size&&![...ACTIVE.marca].some(m=>p._marcas.includes(m)))return false;
+    if(ACTIVE.modalidade.size&&![...ACTIVE.modalidade].some(m=>p._mods.includes(m)))return false;
+    if(ACTIVE.grupo.size&&![...ACTIVE.grupo].some(g=>p._grupos.includes(g)))return false;
+    if(FILTER_SEM_FOTO&&hasPhoto(p))return false;
     return true;
   });
-
-  PAGE = 48;
-  document.getElementById('countNum').textContent = FILTERED.length;
+  PAGE=48;
+  document.getElementById('countNum').textContent=FILTERED.length;
   renderActiveChips();
   render();
 }
-window.filter = filter;
+window.filter=filter;
 
-// ── ACTIVE CHIPS ──
-function renderActiveChips() {
-  const wrap = document.getElementById('afWrap');
-  wrap.innerHTML = '';
-  for (const [key, set] of Object.entries(ACTIVE)) {
-    for (const val of set) {
-      const chip = document.createElement('div');
-      chip.className = 'af-chip';
-      chip.innerHTML = `${esc(val)}<button onclick="removeActive('${esc(key)}','${esc(val)}')">✕</button>`;
+function renderActiveChips(){
+  const wrap=document.getElementById('afWrap');
+  wrap.innerHTML='';
+  for(const[key,set]of Object.entries(ACTIVE)){
+    for(const val of set){
+      const chip=document.createElement('div');
+      chip.className='af-chip';
+      chip.innerHTML=`${esc(val)}<button data-key="${esc(key)}" data-val="${esc(val)}">✕</button>`;
+      chip.querySelector('button').addEventListener('click',()=>{
+        ACTIVE[key].delete(val);
+        document.querySelectorAll(`.fc[data-key="${key}"][data-val="${val}"]`).forEach(el=>el.classList.remove('on'));
+        filter();
+      });
       wrap.appendChild(chip);
     }
   }
+  if(FILTER_SEM_FOTO){
+    const chip=document.createElement('div');
+    chip.className='af-chip';
+    chip.innerHTML=`Sem foto<button>✕</button>`;
+    chip.querySelector('button').addEventListener('click',()=>{FILTER_SEM_FOTO=false;document.getElementById('fc-sem-foto').classList.remove('on');filter();});
+    wrap.appendChild(chip);
+  }
 }
-window.removeActive = (key, val) => {
-  ACTIVE[key].delete(val);
-  document.querySelectorAll(`.fc[data-key="${key}"][data-val="${val}"]`).forEach(el => el.classList.remove('on'));
-  filter();
-};
 
-// ── RENDER ──
-function render() {
-  const content = document.getElementById('content');
-  content.innerHTML = '';
-
-  if (!FILTERED.length) {
-    content.innerHTML = `<div class="state-msg"><div class="icon">🔍</div><p>Nenhum produto com esses filtros.</p></div>`;
+// ── RENDER ─────────────────────────────────────────────────────────────────
+function render(){
+  const content=document.getElementById('content');
+  content.innerHTML='';
+  if(!FILTERED.length){
+    content.innerHTML=`<div class="state-msg"><div class="icon">🔍</div><p>Nenhum produto com esses filtros.</p></div>`;
     return;
   }
-
-  const slice = FILTERED.slice(0, PAGE);
-
-  if (VIEW === 'grid') {
-    const grid = document.createElement('div');
-    grid.className = 'prod-grid';
-    slice.forEach(p => grid.appendChild(makeCard(p)));
+  const slice=FILTERED.slice(0,PAGE);
+  if(VIEW==='grid'){
+    const grid=document.createElement('div');
+    grid.className='prod-grid';
+    slice.forEach(p=>grid.appendChild(makeCard(p)));
     content.appendChild(grid);
-  } else {
-    const list = document.createElement('div');
-    list.className = 'prod-list';
-    slice.forEach(p => list.appendChild(makeRow(p)));
+  }else{
+    const list=document.createElement('div');
+    list.className='prod-list';
+    slice.forEach(p=>list.appendChild(makeRow(p)));
     content.appendChild(list);
   }
-
-  if (FILTERED.length > PAGE) {
-    const remaining = FILTERED.length - PAGE;
-    const wrap = document.createElement('div');
-    wrap.className = 'load-more';
-    wrap.innerHTML = `<button class="lm-btn" onclick="loadMore()">Ver mais ${remaining} produtos ↓</button>`;
+  if(FILTERED.length>PAGE){
+    const remaining=FILTERED.length-PAGE;
+    const wrap=document.createElement('div');
+    wrap.className='load-more';
+    wrap.innerHTML=`<button class="lm-btn" onclick="loadMore()">Ver mais ${remaining} produtos ↓</button>`;
     content.appendChild(wrap);
   }
 }
 
-function loadMore() {
-  PAGE += 48;
-  render();
-  // scroll suave para o botão anterior
+function loadMore(){PAGE+=48;render();}
+window.loadMore=loadMore;
+
+function bestPhoto(p){
+  const ov=p.override||{};
+  return(Array.isArray(ov.stockPhotos)&&ov.stockPhotos[0])||p.displayImage||(Array.isArray(p.images)&&p.images[0])||null;
 }
-window.loadMore = loadMore;
 
-// ── CARD GRID ──
-function makeCard(p) {
-  const img   = bestPhoto(p);
-  const stock = Number(p.stock ?? 0);
-  const sc    = stock > 5 ? 'ok' : stock > 0 ? 'low' : 'zero';
-  const dims  = [p.width, p.height, p.depth].filter(Boolean).join('×');
+// ── CARD ───────────────────────────────────────────────────────────────────
+function makeCard(p){
+  const foto=bestPhoto(p);
+  const dims=[p.width,p.height,p.depth].filter(Boolean).join('×');
+  const div=document.createElement('div');
+  div.className='pc';
 
-  const div = document.createElement('div');
-  div.className = 'pc';
-  div.innerHTML = `
-    <img class="pc-img" src="${esc(img)}" onerror="this.src='/assets/placeholder.png'" alt="" loading="lazy">
+  const imgHtml=foto
+    ?`<img class="pc-img" src="${esc(foto)}" onerror="this.src='/assets/placeholder.png'" alt="" loading="lazy">`
+    :`<div class="pc-no-foto">
+        <div class="pc-no-foto-icon">📷</div>
+        <div class="pc-no-foto-cta">SEM FOTO</div>
+        <label class="pc-upload-overlay" title="Adicionar foto">
+          <input type="file" accept="image/*" class="pc-upload-input" />
+          <span>📷 Adicionar foto</span>
+        </label>
+      </div>`;
+
+  div.innerHTML=`
+    ${imgHtml}
     <div class="pc-body">
       <div class="pc-sku">${esc(p.sku||'')}</div>
       <div class="pc-name">${esc(p.name||'')}</div>
       <div class="pc-pills">
         ${p._marcas.map(m=>`<span class="pill pill-brand">${esc(m)}</span>`).join('')}
         ${p._mods.map(m=>`<span class="pill ${m==='FLEX'?'pill-flex':m==='FULL'?'pill-full':'pill-agency'}">${esc(m)}</span>`).join('')}
-        ${p._grupos.map(g=>`<span class="pill pill-group">${esc(g)}</span>`).join('')}
       </div>
     </div>
     <div class="pc-foot">
-      <span class="pc-dims" style="margin-left:auto;">${esc(dims ? dims+'cm' : '')}</span>
-    </div>
-  `;
-  div.addEventListener('click', () => openModal(p));
+      <span class="pc-dims">${dims?esc(dims)+'cm':''}</span>
+    </div>`;
+
+  // Click no card abre modal (mas não no input de upload)
+  div.addEventListener('click',(e)=>{
+    if(e.target.closest('.pc-upload-input')||e.target.closest('.pc-upload-overlay'))return;
+    openModal(p);
+  });
+
+  // Upload direto no card
+  const uploadInput=div.querySelector('.pc-upload-input');
+  if(uploadInput){
+    uploadInput.addEventListener('change',async function(e){
+      e.stopPropagation();
+      if(!this.files?.length)return;
+      const label=this.closest('label');
+      const card=this.closest('.pc');
+      if(card)card.classList.add('pc-uploading');
+      await uploadFotoCard(p.sku,this);
+      if(card)card.classList.remove('pc-uploading');
+    });
+  }
   return div;
 }
 
-// ── ROW LIST ──
-function makeRow(p) {
-  const img   = bestPhoto(p);
-  const stock = Number(p.stock ?? 0);
-  const sc    = stock > 5 ? 'ok' : stock > 0 ? 'low' : 'zero';
-  const dims  = [p.width, p.height, p.depth].filter(Boolean).join('×');
-
-  const div = document.createElement('div');
-  div.className = 'pl';
-  div.innerHTML = `
-    <img class="pl-img" src="${esc(img)}" onerror="this.src='/assets/placeholder.png'" alt="" loading="lazy">
+// ── ROW LIST ───────────────────────────────────────────────────────────────
+function makeRow(p){
+  const foto=bestPhoto(p);
+  const dims=[p.width,p.height,p.depth].filter(Boolean).join('×');
+  const div=document.createElement('div');
+  div.className='pl';
+  div.innerHTML=`
+    ${foto
+      ?`<img class="pl-img" src="${esc(foto)}" onerror="this.src='/assets/placeholder.png'" alt="" loading="lazy">`
+      :`<div class="pl-no-foto">📷</div>`}
     <div class="pl-info">
       <div class="pl-top">
         <span class="pl-sku">${esc(p.sku||'')}</span>
@@ -517,143 +668,154 @@ function makeRow(p) {
       <div class="pl-meta">
         ${p._marcas.map(m=>`<span class="pill pill-brand">${esc(m)}</span>`).join('')}
         ${p._grupos.map(g=>`<span class="pill pill-group">${esc(g)}</span>`).join('')}
-        ${p.ean?`<span style="font-family:'Space Mono',monospace;font-size:9px;color:var(--muted2);">${esc(p.ean)}</span>`:''}
       </div>
     </div>
     <div class="pl-right">
-
       <span class="pl-dims">${dims?esc(dims)+'cm':''}</span>
       ${p.weight?`<span style="font-size:9px;color:var(--muted2);">${p.weight}kg</span>`:''}
-    </div>
-  `;
-  div.addEventListener('click', () => openModal(p));
+    </div>`;
+  div.addEventListener('click',()=>openModal(p));
   return div;
 }
 
-function bestPhoto(p) {
-  const ov = p.override || {};
-  return (Array.isArray(ov.stockPhotos) && ov.stockPhotos[0])
-    || p.displayImage
-    || (Array.isArray(p.images) && p.images[0])
-    || '/assets/placeholder.png';
+// ── UPLOAD FOTO (card) ──────────────────────────────────────────────────────
+async function uploadFotoCard(sku,input){
+  if(!input.files?.length)return;
+  const formData=new FormData();
+  formData.append('file',input.files[0]);
+  formData.append('kind','stock');
+  try{
+    const res=await fetch(`/admin/save-photo-cloudinary/${encodeURIComponent(sku)}`,{
+      method:'POST',headers:{'authorization':`Bearer ${localStorage.getItem('expedicao_token')||''}`},body:formData
+    });
+    if(!res.ok)throw new Error(`HTTP ${res.status}`);
+    const data=await res.json();
+    if(data.ok){
+      // Atualiza o produto em memória e re-renderiza o card
+      const idx=ALL.findIndex(p=>p.sku===sku);
+      if(idx>=0){
+        if(!ALL[idx].override)ALL[idx].override={};
+        if(!Array.isArray(ALL[idx].override.stockPhotos))ALL[idx].override.stockPhotos=[];
+        ALL[idx].override.stockPhotos.unshift(data.url||'');
+        ALL[idx].displayImage=data.url||ALL[idx].displayImage;
+      }
+      // Atualiza contador sem foto na sidebar
+      const semFoto=ALL.filter(p=>!hasPhoto(p)).length;
+      document.getElementById('count-sem-foto').textContent=semFoto;
+      filter(); // Re-renderiza
+    }
+  }catch(e){alert('Erro no upload: '+e.message);}
+  input.value='';
 }
 
-// ── VIEW ──
-function setView(v) {
-  VIEW = v;
-  document.getElementById('vbGrid').classList.toggle('on', v === 'grid');
-  document.getElementById('vbList').classList.toggle('on', v === 'list');
-  render();
-}
-window.setView = setView;
+// ── MODAL ──────────────────────────────────────────────────────────────────
+function openModal(p){
+  _modalSku=p.sku;
+  const ov=p.override||{};
+  const dims=[p.width,p.height,p.depth].filter(Boolean);
 
-// ── MODAL ──
-function openModal(p) {
-  const ov    = p.override || {};
-  const stock = Number(p.stock ?? 0);
-  const sc    = stock > 5 ? 'green' : stock > 0 ? 'warn' : 'red';
-  const dims  = [p.width, p.height, p.depth].filter(Boolean);
+  document.getElementById('mSku').textContent=p.sku||'';
+  document.getElementById('mName').textContent=p.name||'';
+  document.getElementById('mAdminLink').href=`/admin?sku=${encodeURIComponent(p.sku||'')}`;
 
-  document.getElementById('mSku').textContent  = p.sku || '';
-  document.getElementById('mName').textContent = p.name || '';
-  document.getElementById('mAdminLink').href   = '/admin';
-
-  // Pills
-  document.getElementById('mPills').innerHTML = `
+  document.getElementById('mPills').innerHTML=`
     ${p._marcas.map(m=>`<span class="pill pill-brand">${esc(m)}</span>`).join('')}
     ${p._mods.map(m=>`<span class="pill ${m==='FLEX'?'pill-flex':m==='FULL'?'pill-full':'pill-agency'}">${esc(m)}</span>`).join('')}
-    ${p._grupos.map(g=>`<span class="pill pill-group">${esc(g)}</span>`).join('')}
-  `;
+    ${p._grupos.map(g=>`<span class="pill pill-group">${esc(g)}</span>`).join('')}`;
 
   // Fotos
-  const stockPhotos = Array.isArray(ov.stockPhotos) ? ov.stockPhotos : [];
-  const boxPhotos   = Array.isArray(ov.boxPhotos)   ? ov.boxPhotos   : [];
-  const binPhoto    = ov.binPhoto || null;
-  const extImgs     = Array.isArray(p.images) ? p.images : [];
-  const allPhotos   = [
-    ...stockPhotos.slice(0,1),
-    ...boxPhotos.slice(0,1),
-    ...(binPhoto ? [binPhoto] : []),
-    ...extImgs.slice(0,3)
-  ].filter(Boolean).slice(0,6);
+  const stockPhotos=Array.isArray(ov.stockPhotos)?ov.stockPhotos:[];
+  const boxPhotos=Array.isArray(ov.boxPhotos)?ov.boxPhotos:[];
+  const binPhoto=ov.binPhoto||null;
+  const extImgs=Array.isArray(p.images)?p.images:[];
+  const allPhotos=[...stockPhotos.slice(0,2),...boxPhotos.slice(0,1),...(binPhoto?[binPhoto]:[]),...extImgs.slice(0,3)].filter(Boolean).slice(0,6);
 
-  const photosEl = document.getElementById('mPhotos');
-  if (allPhotos.length) {
-    photosEl.style.display = 'grid';
-    photosEl.innerHTML = allPhotos.map(url =>
-      `<img class="modal-photo" src="${esc(url)}" onerror="this.src='/assets/placeholder.png'" alt="" loading="lazy">`
-    ).join('');
-  } else {
-    photosEl.style.display = 'none';
+  const photosEl=document.getElementById('mPhotos');
+  const uploadZone=document.getElementById('mUploadZone');
+  const noFotoHint=document.getElementById('mNoFotoHint');
+
+  if(allPhotos.length){
+    photosEl.style.display='grid';
+    photosEl.innerHTML=allPhotos.map(url=>`<img class="modal-photo" src="${esc(url)}" onerror="this.src='/assets/placeholder.png'" alt="" loading="lazy">`).join('');
+    uploadZone.style.display='none';
+    noFotoHint.style.display='none';
+  }else{
+    photosEl.style.display='none';
+    uploadZone.style.display='block';
+    noFotoHint.style.display='flex';
+    // Bind upload no modal
+    const inp=document.getElementById('mUploadInput');
+    inp.onchange=async function(){
+      if(!this.files?.length)return;
+      const label=document.getElementById('mUploadLabel');
+      const prog=document.getElementById('mUploadProgress');
+      label.classList.add('uploading');
+      prog.style.display='block';
+      await uploadFotoCard(p.sku,this);
+      label.classList.remove('uploading');
+      prog.style.display='none';
+      // Atualiza modal para mostrar a foto
+      const atualizado=ALL.find(a=>a.sku===p.sku);
+      if(atualizado)openModal(atualizado);
+    };
   }
 
   // Info Bling
-  const infoItems = [
-    // estoque removido conforme decisão operacional
-    p.weight      ? ['Peso líq.', `${p.weight}kg`, 'blue']  : null,
-    p.weightBruto ? ['Peso bruto', `${p.weightBruto}kg`, ''] : null,
-    dims.length   ? ['Dimensões', dims.join('×')+'cm', 'blue'] : null,
-    p.ean         ? ['EAN', p.ean, '']         : null,
-    p.eanBox      ? ['EAN cx', p.eanBox, '']   : null,
-    p.itensPorCaixa ? ['Itens/cx', p.itensPorCaixa, ''] : null,
-    p.preco       ? ['Preço', `R$${Number(p.preco).toFixed(2).replace('.',',')}`, ''] : null,
+  const infoItems=[
+    p.weight?['Peso líq.',`${p.weight}kg`,'blue']:null,
+    p.weightBruto?['Peso bruto',`${p.weightBruto}kg`,'']:null,
+    dims.length?['Dimensões',dims.join('×')+'cm','blue']:null,
+    p.ean?['EAN',p.ean,'']:null,
+    p.eanBox?['EAN cx',p.eanBox,'']:null,
+    p.itensPorCaixa?['Itens/cx',p.itensPorCaixa,'']:null,
+    p.preco?['Preço',`R$${Number(p.preco).toFixed(2).replace('.',',')}`,'']:null,
   ].filter(Boolean);
-
-  document.getElementById('mInfo').innerHTML = infoItems
-    .map(([l,v,c]) => `<div class="info-box"><div class="info-lbl">${esc(l)}</div><div class="info-val ${c}">${esc(String(v))}</div></div>`)
-    .join('');
+  document.getElementById('mInfo').innerHTML=infoItems.map(([l,v,c])=>`<div class="info-box"><div class="info-lbl">${esc(l)}</div><div class="info-val ${c}">${esc(String(v))}</div></div>`).join('');
 
   // Info Sistema
-  const bin = ov.customBinName || p.bin || '';
-  const hasSystem = bin || ov.notes;
-  const sysEl = document.getElementById('mSystem');
-  if (hasSystem) {
-    sysEl.style.display = 'block';
-    document.getElementById('mSystemInfo').innerHTML = [
-      bin   ? ['Local', bin, 'warn']    : null,
-      ov.notes ? ['Notas', ov.notes, ''] : null,
-    ].filter(Boolean)
-     .map(([l,v,c]) => `<div class="info-box"><div class="info-lbl">${esc(l)}</div><div class="info-val ${c}" style="font-family:'DM Sans',sans-serif;font-size:12px;">${esc(String(v))}</div></div>`)
-     .join('');
-  } else {
-    sysEl.style.display = 'none';
-  }
+  const bin=ov.customBinName||p.bin||'';
+  const sysEl=document.getElementById('mSystem');
+  if(bin||ov.notes){
+    sysEl.style.display='block';
+    document.getElementById('mSystemInfo').innerHTML=[
+      bin?['Local',bin,'warn']:null,
+      ov.notes?['Notas',ov.notes,'']:null,
+    ].filter(Boolean).map(([l,v,c])=>`<div class="info-box"><div class="info-lbl">${esc(l)}</div><div class="info-val ${c}" style="font-size:12px;font-family:'DM Sans',sans-serif;">${esc(String(v))}</div></div>`).join('');
+  }else{sysEl.style.display='none';}
 
-  // Embalagens compatíveis
-  const embEl = document.getElementById('mEmb');
-  if (p.width && p.height) {
-    const compat = EMBS.filter(emb => {
-      const mg = 1.25;
-      if (emb.type === 'saco') {
-        const vals = [p.width||0, p.height||0, p.depth||0].sort((a,b)=>a-b);
-        return vals[1] <= (emb.width||0)*mg && vals[2] <= (emb.height||0)*mg;
-      }
-      return (p.width||0) <= (emb.width||0)*mg && (p.height||0) <= (emb.height||0)*mg && (p.depth||0) <= (emb.depth||0)*mg;
+  // Embalagens
+  const embEl=document.getElementById('mEmb');
+  if(p.width&&p.height){
+    const compat=EMBS.filter(emb=>{
+      const mg=1.25;
+      if(emb.type==='saco'){const vals=[p.width||0,p.height||0,p.depth||0].sort((a,b)=>a-b);return vals[1]<=(emb.width||0)*mg&&vals[2]<=(emb.height||0)*mg;}
+      return(p.width||0)<=(emb.width||0)*mg&&(p.height||0)<=(emb.height||0)*mg&&(p.depth||0)<=(emb.depth||0)*mg;
     });
-    if (compat.length) {
-      embEl.style.display = 'flex';
-      document.getElementById('mEmbList').innerHTML = compat.map(emb => {
-        const sc2 = emb.stock <= emb.stockMin ? 'red' : emb.stock <= emb.stockMin*1.5 ? 'warn' : 'green';
-        return `<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--s2);border-radius:var(--r);font-size:12px;margin-bottom:5px;">
-          <span>${emb.type==='saco'?'🛍️':'📦'}</span>
-          <span style="flex:1;font-weight:700;">${esc(emb.name)}</span>
-          <span style="font-family:'Space Mono',monospace;font-size:10px;color:var(--${sc2});">Estq: ${emb.stock}</span>
-        </div>`;
+    if(compat.length){
+      embEl.style.display='flex';
+      document.getElementById('mEmbList').innerHTML=compat.map(emb=>{
+        const sc2=emb.stock<=emb.stockMin?'red':emb.stock<=emb.stockMin*1.5?'warn':'green';
+        return `<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--s2);border-radius:var(--r);font-size:12px;margin-bottom:5px;"><span>${emb.type==='saco'?'🛍️':'📦'}</span><span style="flex:1;font-weight:700;">${esc(emb.name)}</span><span style="font-family:'Space Mono',monospace;font-size:10px;color:var(--${sc2});">Estq: ${emb.stock}</span></div>`;
       }).join('');
-    } else { embEl.style.display = 'none'; }
-  } else { embEl.style.display = 'none'; }
+    }else{embEl.style.display='none';}
+  }else{embEl.style.display='none';}
 
   document.getElementById('modal').classList.remove('hidden');
 }
 
-function closeModal() { document.getElementById('modal').classList.add('hidden'); }
-window.openModal  = openModal;
-window.closeModal = closeModal;
+function closeModal(){document.getElementById('modal').classList.add('hidden');_modalSku=null;}
+window.openModal=openModal;window.closeModal=closeModal;
 
-// ── SKELETON ──
-function showSkeleton() {
-  const content = document.getElementById('content');
-  content.innerHTML = `<div class="prod-grid">${
+function setView(v){
+  VIEW=v;
+  document.getElementById('vbGrid').classList.toggle('on',v==='grid');
+  document.getElementById('vbList').classList.toggle('on',v==='list');
+  render();
+}
+window.setView=setView;
+
+function showSkeleton(){
+  document.getElementById('content').innerHTML=`<div class="prod-grid">${
     Array(16).fill(0).map(()=>`
       <div style="background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);overflow:hidden;">
         <div class="skel" style="width:100%;aspect-ratio:1;"></div>
@@ -666,7 +828,204 @@ function showSkeleton() {
   }</div>`;
 }
 
-// ── INIT ──
+// ── SILENCIADOS / EXCLUÍDOS ────────────────────────────────────────────────
+// Guardados em localStorage para não precisar de rota nova por enquanto
+// Quando tiver rota no server, migra para product_overrides
+let SILENCIADOS = new Set(JSON.parse(localStorage.getItem('catalogo_silenciados')||'[]'));
+let EXCLUIDOS   = new Set(JSON.parse(localStorage.getItem('catalogo_excluidos')||'[]'));
+let SHOW_SILENCIADOS = false;
+
+function saveSilenciados(){localStorage.setItem('catalogo_silenciados',JSON.stringify([...SILENCIADOS]));}
+function saveExcluidos(){localStorage.setItem('catalogo_excluidos',JSON.stringify([...EXCLUIDOS]));}
+
+function toggleSilenciados(){
+  SHOW_SILENCIADOS=!SHOW_SILENCIADOS;
+  document.getElementById('btnSilenciados').classList.toggle('on',SHOW_SILENCIADOS);
+  filter();
+}
+window.toggleSilenciados=toggleSilenciados;
+
+// ── FILTER — override para incluir silenciados/excluídos ───────────────────
+const _filterOrig = filter;
+filter = function(){
+  const q=(document.getElementById('searchQ').value||'').toLowerCase().trim();
+  FILTERED=ALL.filter(p=>{
+    if(EXCLUIDOS.has(p.sku))return false; // excluídos nunca aparecem
+    if(SILENCIADOS.has(p.sku)&&!SHOW_SILENCIADOS)return false;
+    if(q){const hay=`${p.sku} ${p.name} ${p.ean} ${p._marcas.join(' ')}`.toLowerCase();if(!hay.includes(q))return false;}
+    if(ACTIVE.marca.size&&![...ACTIVE.marca].some(m=>p._marcas.includes(m)))return false;
+    if(ACTIVE.modalidade.size&&![...ACTIVE.modalidade].some(m=>p._mods.includes(m)))return false;
+    if(ACTIVE.grupo.size&&![...ACTIVE.grupo].some(g=>p._grupos.includes(g)))return false;
+    if(FILTER_SEM_FOTO&&hasPhoto(p))return false;
+    return true;
+  });
+  PAGE=48;
+  document.getElementById('countNum').textContent=FILTERED.length;
+  renderActiveChips();
+  render();
+};
+
+// ── CARD — adiciona badges de silenciado / estoque zero ────────────────────
+const _makeCardOrig = makeCard;
+makeCard = function(p){
+  const div = _makeCardOrig(p);
+  const stock = Number(p.stock??0);
+  if(SILENCIADOS.has(p.sku)){
+    div.classList.add('pc-silenciado');
+    const badge=document.createElement('div');
+    badge.className='badge-silenciado';badge.textContent='🔇 Silenciado';
+    div.appendChild(badge);
+  }
+  if(stock===0&&!SILENCIADOS.has(p.sku)){
+    div.classList.add('pc-zero-stock');
+    const badge=document.createElement('div');
+    badge.className='badge-zero';badge.textContent='ZERO';
+    div.appendChild(badge);
+  }
+  return div;
+};
+
+// ── SILENCIAR produto ──────────────────────────────────────────────────────
+function silenciarProduto(){
+  if(!_modalSku)return;
+  const jaSilenciado=SILENCIADOS.has(_modalSku);
+  if(jaSilenciado){
+    SILENCIADOS.delete(_modalSku);
+    saveSilenciados();
+    closeModal();filter();
+    return;
+  }
+  abrirJustificativa(
+    '🔇 Silenciar produto',
+    'Motivo (ex: parou de comprar temporariamente)',
+    (justificativa)=>{
+      SILENCIADOS.add(_modalSku);
+      // Salva justificativa localmente
+      const hist=JSON.parse(localStorage.getItem('catalogo_hist')||'{}');
+      hist[_modalSku]={...(hist[_modalSku]||{}),silenciado:{data:new Date().toISOString(),motivo:justificativa}};
+      localStorage.setItem('catalogo_hist',JSON.stringify(hist));
+      saveSilenciados();
+      closeModal();filter();
+    }
+  );
+}
+window.silenciarProduto=silenciarProduto;
+
+// ── EXCLUIR produto ────────────────────────────────────────────────────────
+function excluirProduto(){
+  if(!_modalSku)return;
+  abrirJustificativa(
+    '🗑 Excluir produto do catálogo',
+    'Justificativa obrigatória',
+    async (justificativa)=>{
+      if(!justificativa.trim()){alert('Justificativa obrigatória para exclusão.');return;}
+      try{
+        await api('/products/'+encodeURIComponent(_modalSku),{method:'DELETE'});
+        EXCLUIDOS.add(_modalSku);
+        saveExcluidos();
+        ALL=ALL.filter(p=>p.sku!==_modalSku);
+        closeModal();filter();
+      }catch(e){
+        // Se não tiver rota, só remove visualmente do catálogo
+        EXCLUIDOS.add(_modalSku);saveExcluidos();
+        ALL=ALL.filter(p=>p.sku!==_modalSku);
+        closeModal();filter();
+      }
+    },
+    true // botão vermelho
+  );
+}
+window.excluirProduto=excluirProduto;
+
+// ── MODAL JUSTIFICATIVA ────────────────────────────────────────────────────
+let _justCallback=null;
+function abrirJustificativa(titulo,label,callback){
+  _justCallback=callback;
+  document.getElementById('justTitulo').textContent=titulo;
+  document.getElementById('justLabel').textContent=label;
+  document.getElementById('justTexto').value='';
+  document.getElementById('modalJustificativa').classList.remove('hidden');
+}
+function fecharJustificativa(){
+  document.getElementById('modalJustificativa').classList.add('hidden');
+  _justCallback=null;
+}
+document.getElementById('btnConfirmarJust').addEventListener('click',()=>{
+  const txt=document.getElementById('justTexto').value.trim();
+  if(_justCallback)_justCallback(txt);
+  fecharJustificativa();
+});
+window.fecharJustificativa=fecharJustificativa;
+
+// ── MODAL CADASTRO ─────────────────────────────────────────────────────────
+function abrirCadastro(){
+  ['cSku','cMarca','cNome','cEan','cEanBox','cLarg','cAlt','cProf','cPeso','cItens','cTags']
+    .forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('modalCadastro').classList.remove('hidden');
+}
+function fecharCadastro(){document.getElementById('modalCadastro').classList.add('hidden');}
+window.abrirCadastro=abrirCadastro;window.fecharCadastro=fecharCadastro;
+
+async function salvarCadastro(){
+  const sku   = document.getElementById('cSku').value.trim().toUpperCase();
+  const nome  = document.getElementById('cNome').value.trim();
+  const marca = document.getElementById('cMarca').value.trim();
+  if(!sku||!nome||!marca){alert('SKU, Nome e Marca são obrigatórios.');return;}
+
+  const produto = {
+    sku, name:nome, marca,
+    ean:      document.getElementById('cEan').value.trim(),
+    eanBox:   document.getElementById('cEanBox').value.trim(),
+    width:    parseFloat(document.getElementById('cLarg').value)||null,
+    height:   parseFloat(document.getElementById('cAlt').value)||null,
+    depth:    parseFloat(document.getElementById('cProf').value)||null,
+    weight:   parseFloat(document.getElementById('cPeso').value)||null,
+    itensPorCaixa: parseInt(document.getElementById('cItens').value)||1,
+    tagsRaw:  document.getElementById('cTags').value.trim(),
+    situacao: document.getElementById('cSituacao').value,
+    stock: 0,
+  };
+
+  const btn=document.getElementById('btnSalvarCadastro');
+  btn.disabled=true;btn.textContent='Salvando…';
+  try{
+    // Tenta via API — se não tiver rota, adiciona localmente
+    await api('/products/manual',{method:'POST',body:JSON.stringify(produto)});
+    fecharCadastro();
+    // Adiciona ao ALL e re-renderiza
+    ALL.unshift(parseTags(produto));
+    buildSidebar();filter();
+    alert(`Produto ${sku} cadastrado com sucesso!`);
+  }catch(e){
+    // Fallback: adiciona só localmente (sem persistir)
+    fecharCadastro();
+    ALL.unshift(parseTags(produto));
+    buildSidebar();filter();
+    alert(`Produto adicionado localmente. Para persistir, adicione a rota POST /products/manual no server.js.`);
+  }finally{btn.disabled=false;btn.textContent='Cadastrar produto';}
+}
+window.salvarCadastro=salvarCadastro;
+
+// ── OPEN MODAL — atualiza botão silenciar ──────────────────────────────────
+const _openModalOrig = openModal;
+openModal = function(p){
+  _openModalOrig(p);
+  const btn=document.getElementById('btnSilenciar');
+  if(btn){
+    btn.textContent=SILENCIADOS.has(p.sku)?'🔊 Reativar':'🔇';
+    btn.title=SILENCIADOS.has(p.sku)?'Reativar produto':'Silenciar temporariamente';
+  }
+};
+
+// ESC fecha todos os modais
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    closeModal();
+    fecharCadastro();
+    fecharJustificativa();
+  }
+});
+
 boot();
 </script>
 <script src="/menu.js"></script>

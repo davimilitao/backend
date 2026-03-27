@@ -126,7 +126,38 @@ function setupAuthRoutes(app, db) {
     }
   });
 
-  // POST /auth/users — admin cria novo usuário (requer auth admin)
+  // POST /auth/reset-password — reseta senha de qualquer user via ADMIN_RESET_TOKEN
+  // Uso: curl -X POST https://seu-app.railway.app/auth/reset-password \
+  //        -H "Content-Type: application/json" \
+  //        -d '{"resetToken":"SEU_RESET_TOKEN","username":"admin","newPassword":"novaSenha123"}'
+  app.post('/auth/reset-password', async (req, res) => {
+    try {
+      const { resetToken, username, newPassword } = req.body;
+
+      const RESET_TOKEN = process.env.ADMIN_RESET_TOKEN;
+      if (!RESET_TOKEN) return res.status(503).json({ error: 'ADMIN_RESET_TOKEN não configurado no servidor' });
+      if (resetToken !== RESET_TOKEN) return res.status(403).json({ error: 'reset token inválido' });
+      if (!username || !newPassword || newPassword.length < 6) {
+        return res.status(400).json({ error: 'username e newPassword (mín 6 chars) obrigatórios' });
+      }
+
+      const snap = await db.collection('users')
+        .where('username', '==', username.trim().toLowerCase()).limit(1).get();
+
+      if (snap.empty) return res.status(404).json({ error: `Usuário "${username}" não encontrado` });
+
+      await snap.docs[0].ref.set(
+        { passwordHash: hashPassword(newPassword), active: true },
+        { merge: true }
+      );
+
+      console.log(`[auth/reset-password] senha do usuário "${username}" redefinida`);
+      res.json({ ok: true, message: `Senha de "${username}" redefinida com sucesso.` });
+    } catch (e) {
+      console.error('[/auth/reset-password]', e);
+      res.status(500).json({ error: 'erro interno' });
+    }
+  });
   app.post('/auth/users', requireAuth(['admin']), async (req, res) => {
     try {
       const username = (req.body.username || '').trim().toLowerCase();
@@ -183,4 +214,125 @@ function setupAuthRoutes(app, db) {
   });
 }
 
-module.exports = { setupAuthRoutes, requireAuth, verifyToken, hashPassword };
+
+// ── INVITE CODES (códigos de acesso temporários) ──────────────
+// Gerado pelo admin → link /login?invite=XXXX → define própria senha
+// TTL: 24h. Uso único.
+
+const INVITE_TTL_MS = 24 * 60 * 60 * 1000; // 24h
+
+function generateInviteCode() {
+  return crypto.randomBytes(16).toString('hex'); // 32 chars hex
+}
+
+// POST /auth/invite — admin gera código para um usuário
+function setupInviteRoutes(app, db) {
+  app.post('/auth/invite', requireAuth(['admin']), async (req, res) => {
+    try {
+      const { username } = req.body;
+      if (!username) return res.status(400).json({ error: 'username obrigatório' });
+
+      const snap = await db.collection('users')
+        .where('username', '==', username.trim().toLowerCase()).limit(1).get();
+      if (snap.empty) return res.status(404).json({ error: `Usuário "${username}" não encontrado` });
+
+      const code      = generateInviteCode();
+      const expiresAt = Date.now() + INVITE_TTL_MS;
+
+      await snap.docs[0].ref.set(
+        { inviteCode: code, inviteExpiresAt: expiresAt, mustChangePassword: true },
+        { merge: true }
+      );
+
+      const link = `${req.headers.origin || ''}/login?invite=${code}`;
+      res.json({ ok: true, code, link, expiresAt, username });
+    } catch (e) {
+      console.error('[POST /auth/invite]', e);
+      res.status(500).json({ error: 'erro interno' });
+    }
+  });
+
+  // POST /auth/invite/redeem — usuário usa o código e define nova senha
+  app.post('/auth/invite/redeem', async (req, res) => {
+    try {
+      const { code, newPassword } = req.body;
+      if (!code || !newPassword || newPassword.length < 6) {
+        return res.status(400).json({ error: 'código e senha (mín 6 chars) obrigatórios' });
+      }
+
+      const snap = await db.collection('users')
+        .where('inviteCode', '==', code).limit(1).get();
+
+      if (snap.empty) return res.status(404).json({ error: 'Código inválido ou já utilizado.' });
+
+      const user = snap.docs[0].data();
+      if (Date.now() > user.inviteExpiresAt) {
+        return res.status(410).json({ error: 'Este código expirou. Solicite um novo ao administrador.' });
+      }
+
+      // Define nova senha e invalida o código
+      await snap.docs[0].ref.set({
+        passwordHash:        hashPassword(newPassword),
+        inviteCode:          null,
+        inviteExpiresAt:     null,
+        mustChangePassword:  false,
+        active:              true,
+      }, { merge: true });
+
+      // Já loga o usuário automaticamente
+      const payload = {
+        uid:      snap.docs[0].id,
+        username: user.username,
+        role:     user.role || 'operator',
+        exp:      Date.now() + (8 * 60 * 60 * 1000),
+      };
+      const token = signToken(payload);
+      res.json({ ok: true, token, username: user.username, role: user.role });
+    } catch (e) {
+      console.error('[POST /auth/invite/redeem]', e);
+      res.status(500).json({ error: 'erro interno' });
+    }
+  });
+
+  // GET /auth/invite/check?code=XXX — verifica se o código é válido (sem resgatar)
+  app.get('/auth/invite/check', async (req, res) => {
+    try {
+      const code = (req.query.code || '').trim();
+      if (!code) return res.status(400).json({ error: 'code obrigatório' });
+
+      const snap = await db.collection('users')
+        .where('inviteCode', '==', code).limit(1).get();
+
+      if (snap.empty) return res.json({ valid: false, reason: 'not_found' });
+
+      const user = snap.docs[0].data();
+      if (Date.now() > user.inviteExpiresAt) return res.json({ valid: false, reason: 'expired' });
+
+      res.json({ valid: true, username: user.username });
+    } catch (e) {
+      res.status(500).json({ error: 'erro interno' });
+    }
+  });
+
+  // GET /auth/users/list — lista usuários para o painel de acesso (admin)
+  app.get('/auth/users/list', requireAuth(['admin']), async (req, res) => {
+    try {
+      const snap  = await db.collection('users').orderBy('createdAtMs', 'desc').get();
+      const users = snap.docs.map(d => ({
+        id:                d.id,
+        username:          d.data().username,
+        role:              d.data().role,
+        active:            d.data().active,
+        mustChangePassword:d.data().mustChangePassword || false,
+        hasInvite:         !!(d.data().inviteCode && Date.now() < (d.data().inviteExpiresAt || 0)),
+        inviteExpiresAt:   d.data().inviteExpiresAt || null,
+        createdAtMs:       d.data().createdAtMs || null,
+      }));
+      res.json({ users });
+    } catch (e) {
+      res.status(500).json({ error: 'erro interno' });
+    }
+  });
+}
+
+module.exports = { setupAuthRoutes, setupInviteRoutes, requireAuth, verifyToken, hashPassword };

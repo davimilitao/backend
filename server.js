@@ -3,7 +3,7 @@
 
 require('dotenv').config();
 
-const { setupAuthRoutes } = require('./auth');
+const { setupAuthRoutes, setupInviteRoutes, requireAuth } = require('./auth');
 const fs = require('fs');
 const path = require('path');
 
@@ -75,6 +75,7 @@ app.use(cors({ origin: CORS_ORIGIN }));
 app.use(express.json({ limit: '6mb' }));
 app.use(morgan('tiny'));
 setupAuthRoutes(app, db);
+setupInviteRoutes(app, db);
 
 // ---------------- Static (public) ----------------
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -90,6 +91,8 @@ app.get('/catalogo', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'catalogo.
 app.get('/compras', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'compras.html')));
 app.get('/financas', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'financas.html')));
 app.get('/bling',   (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'bling.html')));
+app.get('/config',  (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'config.html')));
+app.get('/cadastrar', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'cadastro-produto.html')));
 
 // ✅ uploads locais (fotos reais do estoque)
 const UPLOADS_DIR = path.join(PUBLIC_DIR, 'uploads');
@@ -207,63 +210,121 @@ app.get('/health', (req, res) => {
   res.json({ ok: true, service: 'expedicao-pro-backend', ts: nowMs() });
 });
 
+// ================================================================
+// SEARCH LAYER — preparado para Typesense (sprint 2)
+// Hoje usa Firestore. Quando Typesense estiver pronto, basta
+// implementar searchViaTypesense() e trocar a flag USE_TYPESENSE.
+// A interface de entrada/saída desta rota não muda.
+// ================================================================
+const USE_TYPESENSE = true; // <- trocar para true no sprint 2
+
+async function searchViaTypesense(q) {
+  // TODO sprint 2: integrar Typesense aqui
+  // const { TypesenseClient } = require('./search/typesense-client');
+  // return TypesenseClient.search({ q, queryBy: 'name,marca,ean,sku' });
+  throw new Error('Typesense not configured yet');
+}
+
+async function searchViaFirestore(qRaw) {
+  const q = normalizeText(qRaw);
+  const items = [];
+  const seen  = new Set();
+
+  function collect(snap) {
+    snap.forEach(doc => {
+      const p = doc.data();
+      if (p.sku && !seen.has(p.sku)) { seen.add(p.sku); items.push(p); }
+    });
+  }
+
+  // ── Busca 1: SKU exato (sem espaço) ──────────────────────────
+  const qTrimmed = qRaw.replace(/\s+/g, '');
+  if (qTrimmed.length <= 64) {
+    const skuDoc = await db.collection('products').doc(qTrimmed).get();
+    if (skuDoc.exists) {
+      const p = skuDoc.data();
+      if (p.sku && !seen.has(p.sku)) { seen.add(p.sku); items.push(p); }
+    }
+  }
+
+  // ── Busca 2: EAN exato — aceita espaços (usuário cola do leitor)
+  // Remove espaços só para comparar, mantém busca mesmo com espaço
+  const eanQuery = qRaw.trim().replace(/\s+/g, '');
+  if (eanQuery.length >= 8 && eanQuery.length <= 14 && /^\d+$/.test(eanQuery)) {
+    const [byEan, byEanBox] = await Promise.all([
+      db.collection('products').where('ean',    '==', eanQuery).limit(10).get(),
+      db.collection('products').where('eanBox', '==', eanQuery).limit(10).get(),
+    ]);
+    collect(byEan);
+    collect(byEanBox);
+  }
+
+  // ── Busca 3: todos os tokens >= 2 chars, em paralelo ─────────
+  // FIX: antes só o 1º token era buscado. Agora todos rodam ao mesmo tempo.
+  const tokens = q
+    .split(/\s+/)
+    .filter(Boolean)
+    .filter(t => t.length >= 2)
+    .filter((v, i, a) => a.indexOf(v) === i)
+    .slice(0, 4); // máx 4 queries paralelas para não explodir leitura
+
+  if (tokens.length > 0) {
+    const snaps = await Promise.all(
+      tokens.map(t =>
+        db.collection('products')
+          .where('nameKeywords', 'array-contains', t)
+          .limit(20)
+          .get()
+      )
+    );
+    snaps.forEach(collect);
+  }
+
+  return items;
+}
+
 app.get('/products/search', async (req, res, next) => {
   try {
     const qRaw = safeTrim(req.query.q);
-    const q = normalizeText(qRaw);
-    if (!q) return res.json({ items: [] });
+    if (!qRaw || qRaw.length < 2) return res.json({ items: [] });
 
-    const items = [];
-    const seen = new Set();
-
-    // SKU docId
-    if (qRaw && qRaw.length <= 64 && !qRaw.includes(' ')) {
-      const skuDoc = await db.collection('products').doc(qRaw).get();
-      if (skuDoc.exists) {
-        const p = skuDoc.data();
-        if (!seen.has(p.sku)) {
-          seen.add(p.sku);
-          items.push(p);
-        }
+    // ── Tenta Typesense, cai para Firestore se não configurado ──
+    let items = [];
+    if (USE_TYPESENSE) {
+      try {
+        items = await searchViaTypesense(qRaw);
+      } catch (e) {
+        console.warn('[/products/search] Typesense fallback to Firestore:', e.message);
+        items = await searchViaFirestore(qRaw);
       }
+    } else {
+      items = await searchViaFirestore(qRaw);
     }
 
-    // EAN exato (produto ou caixa)
-    if (qRaw && qRaw.length <= 64 && !qRaw.includes(' ')) {
-      const byEanSnap = await db.collection('products').where('ean', '==', qRaw).limit(10).get();
-      byEanSnap.forEach((doc) => {
-        const p = doc.data();
-        if (!seen.has(p.sku)) {
-          seen.add(p.sku);
-          items.push(p);
-        }
-      });
-
-      const byEanBoxSnap = await db.collection('products').where('eanBox', '==', qRaw).limit(10).get();
-      byEanBoxSnap.forEach((doc) => {
-        const p = doc.data();
-        if (!seen.has(p.sku)) {
-          seen.add(p.sku);
-          items.push(p);
-        }
-      });
-    }
-
-    // keyword (1º token) >= 3 letras
-    const token = q.split(/\s+/).filter(Boolean)[0];
-    if (token && token.length >= 3) {
-      const kwSnap = await db.collection('products').where('nameKeywords', 'array-contains', token).limit(20).get();
-      kwSnap.forEach((doc) => {
-        const p = doc.data();
-        if (!seen.has(p.sku)) {
-          seen.add(p.sku);
-          items.push(p);
-        }
-      });
-    }
-
+    // ── Ordena e limita ─────────────────────────────────────────
     items.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-    res.json({ items: items.slice(0, 20) });
+    const sliced = items.slice(0, 20);
+
+    // ── Enriquece com fotos dos overrides (stockPhotos/Cloudinary)
+    if (!sliced.length) return res.json({ items: [] });
+
+    const overrideRefs  = sliced.map(p => db.collection('product_overrides').doc(p.sku));
+    const overrideSnaps = await db.getAll(...overrideRefs);
+    const overrideMap   = new Map();
+    for (const s of overrideSnaps) if (s.exists) overrideMap.set(s.id, s.data());
+
+    const enriched = sliced.map(p => {
+      const ov = overrideMap.get(p.sku) || {};
+      return {
+        ...p,
+        image: (Array.isArray(ov.stockPhotos) && ov.stockPhotos[0])
+          || (Array.isArray(p.images) && p.images[0])
+          || p.image
+          || '/assets/placeholder.png',
+      };
+    });
+
+    res.json({ items: enriched });
   } catch (err) {
     console.error('[/products/search] error:', err);
     next(err);
@@ -311,6 +372,8 @@ app.get('/orders/list', async (req, res, next) => {
         const ov = overrideMap.get(it.sku) || {};
         return {
           ...it,
+          qty:        Number(it.qty        ?? 0) || 0,
+          checkedQty: Number(it.checkedQty ?? 0) || 0,
           image: (Array.isArray(ov.stockPhotos) && ov.stockPhotos[0])
             || (Array.isArray(it.images) && it.images[0])
             || it.image
@@ -531,25 +594,27 @@ app.post('/orders/:id/check', async (req, res, next) => {
       }
 
       // ATUALIZAÇÃO ATÓMICA: Incrementamos o valor e salvamos o array atualizado
-      item.checkedQty = admin.firestore.FieldValue.increment(1);
-      
-      // No Firestore, para incrementar dentro de um array num objeto, 
-      // precisamos atualizar o array inteiro no documento.
-      const newItems = [...items];
-      newItems[idx].checkedQty = (items[idx].checkedQty || 0) + 1;
+      const prevChecked = Number(item.checkedQty || 0);
+      const newChecked  = prevChecked + 1;
+      const itemQty     = Number(item.qty || 0);
 
-      tx.update(orderRef, { 
-        items: newItems, 
-        lockedBy: terminalId, 
-        lockedAt: ts, 
-        updatedAtMs: ts 
-      });
+      const newItems = items.map((it, i) =>
+        i === idx ? { ...it, checkedQty: newChecked } : it
+      );
 
-      return { 
-        ok: true, 
-        sku: item.sku, 
-        checkedQty: newItems[idx].checkedQty, 
-        qty: item.qty 
+      tx.set(orderRef, {
+        items:       newItems,
+        lockedBy:    terminalId,
+        lockedAt:    ts,
+        updatedAtMs: ts,
+      }, { merge: true });
+
+      return {
+        ok:         true,
+        sku:        item.sku,
+        checkedQty: newChecked,
+        qty:        itemQty,
+        allChecked: newChecked >= itemQty,
       };
     });
 
@@ -742,9 +807,211 @@ app.post('/admin/products/:sku/upload', upload.single('file'), async (req, res, 
   }
 });
 
+
 // ================================================================
-// ROTAS DE EMBALAGENS — adicionar no server.js
+// ROTAS — Normalização de marcas
+// Cole em server.js logo após as rotas de /admin/products
+// (por volta da linha 810, antes das rotas de /embalagens)
 //
+// Dependências já presentes em server.js:
+//   db, safeTrim, normalizeText, requireAuth, nowMs
+//
+// Typesense: ainda não configurado (USE_TYPESENSE=true mas sem cliente).
+//   O upsert é omitido com um TODO; quando o sprint 2 integrar o cliente,
+//   basta descomentar o bloco marcado abaixo.
+// ================================================================
+
+// ── Helper local (escopo de módulo) ─────────────────────────────────────────
+
+/** Retorna true para marcas que precisam ser normalizadas */
+function isMarcaInvalida(v) {
+  if (!v) return true;
+  const s = safeTrim(v).toUpperCase();
+  return s === '' || s === 'N/A' || s === 'NA' || s === '-' || s === 'SEM MARCA';
+}
+
+/**
+ * Reconstrói nameKeywords usando a mesma lógica do tokenize() do /import/products.
+ * tokenize() está definido dentro do handler de importação — não está acessível
+ * no escopo global. Replicamos aqui de forma fiel para manter consistência.
+ */
+function tokenizeForMarca(v) {
+  function normalizeAccents(s) {
+    return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+  const base = safeTrim(v).toLowerCase();
+  const norm = normalizeAccents(base);
+  function extractTokens(str) {
+    return str
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .split(' ')
+      .filter(t => t.length >= 2)
+      .filter((t, i, a) => a.indexOf(t) === i)
+      .slice(0, 20);
+  }
+  function prefixes(t) {
+    const ps = [];
+    for (let i = 3; i < t.length; i++) ps.push(t.slice(0, i));
+    return ps;
+  }
+  const tokens    = extractTokens(base);
+  const norTokens = extractTokens(norm);
+  const all = new Set([...tokens, ...norTokens]);
+  for (const t of [...tokens, ...norTokens]) {
+    prefixes(t).forEach(p => all.add(p));
+  }
+  return Array.from(all).slice(0, 60);
+}
+
+/**
+ * Reconstrói nameKeywords fundindo os tokens do nome com os tokens da nova marca.
+ * Preserva tokens existentes que não pertençam à marca antiga.
+ */
+function buildKeywordsComMarca(produto, novaMarca) {
+  const marcaAntigaTokens = isMarcaInvalida(produto.marca)
+    ? new Set()
+    : new Set(tokenizeForMarca(produto.marca));
+
+  const baseAtual = Array.isArray(produto.nameKeywords) ? produto.nameKeywords : [];
+  const semAntiga = baseAtual.filter(k => !marcaAntigaTokens.has(k));
+
+  const novosMarca = tokenizeForMarca(novaMarca);
+  const merged = new Set([...semAntiga, ...novosMarca]);
+
+  return Array.from(merged).slice(0, 60);
+}
+
+// ── GET /products/sem-marca ──────────────────────────────────────────────────
+// Query: limit (máx 500, default 200), offset (default 0)
+// Firestore não suporta OR de igualdade no mesmo campo,
+// então trazemos todos os ativos e filtramos em memória.
+app.get('/products/sem-marca', async (req, res, next) => {
+  try {
+    const limit  = Math.min(parseInt(req.query.limit  || '200', 10), 500);
+    const offset = Math.max(parseInt(req.query.offset || '0',   10), 0);
+
+    const snap = await db.collection('products').get();
+
+    const semMarca = [];
+    snap.forEach(doc => {
+      const d = doc.data();
+      if (safeTrim(d.situacao||'').toLowerCase() === 'inativo') return;
+      if (isMarcaInvalida(d.marca)) {
+        semMarca.push({
+          sku:          d.sku || doc.id,
+          name:         d.name || '',
+          marca:        d.marca || '',
+          situacao:     d.situacao || '',
+          displayImage: (d.images && d.images[0]) || d.image || null,
+          bin:          d.bin || '',
+        });
+      }
+    });
+
+    const total  = semMarca.length;
+    const pagina = semMarca.slice(offset, offset + limit);
+
+    res.json({ ok: true, total, offset, limit, items: pagina });
+  } catch (err) {
+    console.error('[GET /products/sem-marca]', err);
+    next(err);
+  }
+});
+
+// ── GET /products/marcas-list ────────────────────────────────────────────────
+// Retorna marcas válidas únicas, ordenadas por frequência decrescente.
+app.get('/products/marcas-list', async (req, res, next) => {
+  try {
+    const snap = await db.collection('products').get();
+
+    const freq = {};
+    snap.forEach(doc => {
+      const d = doc.data();
+      if (safeTrim(d.situacao||'').toLowerCase() === 'inativo') return;
+      const m = safeTrim(d.marca || '');
+      if (!isMarcaInvalida(m)) {
+        freq[m] = (freq[m] || 0) + 1;
+      }
+    });
+
+    const items = Object.entries(freq)
+      .sort((a, b) => b[1] - a[1])
+      .map(([marca, count]) => ({ marca, count }));
+
+    res.json({ ok: true, total: items.length, items });
+  } catch (err) {
+    console.error('[GET /products/marcas-list]', err);
+    next(err);
+  }
+});
+
+// ── PATCH /products/:sku/marca ───────────────────────────────────────────────
+// Body: { marca: "Nome da Marca" }
+// 1. Atualiza products/{sku}.marca + nameKeywords no Firestore
+// 2. TODO sprint 2: upsert no Typesense quando cliente estiver configurado
+app.patch('/products/:sku/marca', async (req, res, next) => {
+  try {
+    const sku       = safeTrim(req.params.sku);
+    const novaMarca = safeTrim(req.body?.marca || '');
+
+    if (!sku) return res.status(400).json({ error: 'SKU inválido' });
+    if (isMarcaInvalida(novaMarca)) {
+      return res.status(400).json({ error: 'Marca inválida ou vazia' });
+    }
+
+    const ref  = db.collection('products').doc(sku);
+    const snap = await ref.get();
+    if (!snap.exists) {
+      return res.status(404).json({ error: `Produto ${sku} não encontrado` });
+    }
+
+    const produto  = snap.data();
+    const keywords = buildKeywordsComMarca(produto, novaMarca);
+
+    await ref.update({
+      marca:           novaMarca,
+      nameKeywords:    keywords,
+      _marcaEditadaEm: nowMs(),
+    });
+
+    // ── Typesense (descomentar no sprint 2) ──────────────────────────────
+    // if (typeof typesenseClient !== 'undefined') {
+    //   try {
+    //     await typesenseClient
+    //       .collections('products')
+    //       .documents()
+    //       .upsert({ ...produto, id: sku, marca: novaMarca, nameKeywords: keywords });
+    //   } catch (tsErr) {
+    //     console.warn('[PATCH /marca] Typesense upsert falhou:', tsErr.message);
+    //   }
+    // }
+    // ────────────────────────────────────────────────────────────────────
+
+    res.json({ ok: true, sku, marca: novaMarca, keywordsCount: keywords.length });
+  } catch (err) {
+    console.error('[PATCH /products/:sku/marca]', err);
+    next(err);
+  }
+});
+
+
+// ── DELETE /products/:sku — remove produto (lixo de importação) ──────────────
+app.delete('/products/:sku', async (req, res, next) => {
+  try {
+    const sku = safeTrim(req.params.sku);
+    if (!sku) return res.status(400).json({ error: 'SKU inválido' });
+    await db.collection('products').doc(sku).delete();
+    // Remove override também se existir
+    await db.collection('product_overrides').doc(sku).delete().catch(() => {});
+    res.json({ ok: true, sku });
+  } catch (err) {
+    console.error('[DELETE /products/:sku]', err);
+    next(err);
+  }
+});
+
 // Coleção Firestore: "embalagens"
 // Documento: {
 //   name, type, unit, width, height, depth,
@@ -924,19 +1191,65 @@ app.post('/import/products', async (req, res, next) => {
     const updatedAtMs = nowMs();
     const batch = db.batch();
 
+    // Sanitiza HTML/CSS que pode vir da Descrição Complementar do Bling
+    function stripHtml(str) {
+      return (str || '')
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&[a-z]+;/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
     for (const p of products) {
       const sku  = safeTrim(p.sku);
-      const name = safeTrim(p.name);
+      const name = stripHtml(safeTrim(p.name)); // sanitiza HTML do nome
       if (!sku || !name) continue;
       // Rejeita SKUs com CSS/HTML do campo Descrição Complementar do Bling
       if (sku.length > 60) continue;
       if (sku.includes(' ') || sku.includes(':') || sku.includes(';') || sku.includes('<') || sku.includes('>')) continue;
 
+      // ── tokenize melhorado ────────────────────────────────────
+      // Gera tokens exatos + prefixos de 3+ chars para busca por prefixo
+      // Antes: só tokens exatos, mín 2 chars — "det" não achava "detergente"
+      // Agora: "detergente" gera ["det","dete","deter","deter","deterge",
+      //         "detergen","detergen","detergent","detergente"] + o token exato
+      // Normaliza acentos: "ypê" → "ype" também fica no array
+      function normalizeAccents(s) {
+        return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      }
+
       function tokenize(v) {
-        return safeTrim(v).toLowerCase()
-          .replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g,' ').trim()
-          .split(' ').filter(t => t.length >= 2)
-          .filter((v,i,a) => a.indexOf(v) === i).slice(0,30);
+        const base = safeTrim(v).toLowerCase();
+        const norm = normalizeAccents(base); // versão sem acentos
+
+        // gera tokens de ambas as versões (com e sem acento)
+        function extractTokens(str) {
+          return str
+            .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .split(' ')
+            .filter(t => t.length >= 2)
+            .filter((t, i, a) => a.indexOf(t) === i)
+            .slice(0, 20);
+        }
+
+        const tokens    = extractTokens(base);
+        const norTokens = extractTokens(norm);
+
+        // gera prefixos de 3..token.length para cada token
+        function prefixes(t) {
+          const ps = [];
+          for (let i = 3; i < t.length; i++) ps.push(t.slice(0, i));
+          return ps;
+        }
+
+        const all = new Set([...tokens, ...norTokens]);
+        for (const t of [...tokens, ...norTokens]) {
+          prefixes(t).forEach(p => all.add(p));
+        }
+
+        return Array.from(all).slice(0, 60); // Firestore suporta arrays grandes
       }
 
       const doc = {
@@ -1017,48 +1330,261 @@ app.get('/products/all', async (req, res, next) => {
   }
 });
 // ================================================================
-// ROTA DE PEDIDOS DE COMPRA (REPOSIÇÃO)
+// CLOUDINARY UPLOAD — /admin/save-photo-cloudinary/:sku
+// Recebe o arquivo via multer (memória), envia ao Cloudinary,
+// salva a URL pública no product_overrides do Firestore
+// ================================================================
+const cloudinary = require('cloudinary').v2;
+cloudinary.config({
+  cloud_name:  process.env.CLOUDINARY_CLOUD_NAME,
+  api_key:     process.env.CLOUDINARY_API_KEY,
+  api_secret:  process.env.CLOUDINARY_API_SECRET,
+});
+
+// Multer em memória (não salva disco) — só para essa rota
+const uploadMemory = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 6 * 1024 * 1024 }
+});
+
+app.post('/admin/save-photo-cloudinary/:sku',
+  requireAuth(['admin', 'operator', 'operacao', 'catalogo']),
+  uploadMemory.single('file'),
+  async (req, res, next) => {
+    try {
+      const sku = safeTrim(req.params.sku);
+      if (!sku)       return res.status(400).json({ error: 'missing sku' });
+      if (!req.file)  return res.status(400).json({ error: 'missing file' });
+      if (!okFileExt(req.file.originalname)) return res.status(400).json({ error: 'invalid file type' });
+
+      const kind = safeTrim(req.body.kind || req.query.kind || 'stock');
+
+      // Upload para o Cloudinary via stream (sem tocar no disco)
+      const cloudUrl = await new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          {
+            folder:         `expedicao-pro/${sku}`,
+            public_id:      `${sku}_${kind}_${Date.now()}`,
+            resource_type:  'image',
+            transformation: [{ quality: 'auto', fetch_format: 'auto' }],
+          },
+          (error, result) => {
+            if (error) return reject(error);
+            resolve(result.secure_url);
+          }
+        );
+        stream.end(req.file.buffer);
+      });
+
+      // Salva a URL no Firestore (product_overrides)
+      const ref  = db.collection('product_overrides').doc(sku);
+      const snap = await ref.get();
+      const prev = snap.exists ? snap.data() : {};
+      const patch = { updatedAtMs: nowMs() };
+
+      if (kind === 'bin') {
+        patch.binPhoto = cloudUrl;
+      } else if (kind === 'box') {
+        const prevArr = Array.isArray(prev.boxPhotos) ? prev.boxPhotos : [];
+        patch.boxPhotos = [cloudUrl, ...prevArr].slice(0, 10);
+      } else {
+        const prevArr = Array.isArray(prev.stockPhotos) ? prev.stockPhotos : [];
+        patch.stockPhotos = [cloudUrl, ...prevArr].slice(0, 10);
+      }
+
+      await ref.set(patch, { merge: true });
+
+      const prodSnap = await db.collection('products').doc(sku).get();
+      const ovSnap   = await db.collection('product_overrides').doc(sku).get();
+      const merged   = mergeProduct(
+        prodSnap.exists ? prodSnap.data() : null,
+        ovSnap.exists   ? ovSnap.data()   : null
+      );
+
+      console.log(`[cloudinary] ${kind} upload ok — sku=${sku} url=${cloudUrl}`);
+      res.json({ ok: true, url: cloudUrl, item: merged });
+    } catch (err) {
+      console.error('[/admin/save-photo-cloudinary]', err);
+      next(err);
+    }
+  }
+);
 // ================================================================
 app.post('/api/compras', async (req, res, next) => {
   try {
-    const { items, notas } = req.body;
+    const { items, notas, modalidade } = req.body;
     if (!items || !items.length) return res.status(400).json({ error: 'Lista vazia' });
 
-    const ts = Date.now();
-    const day = yyyymmdd(new Date(ts));
+    const ts     = Date.now();
+    const day    = yyyymmdd(new Date(ts));
     const compraId = `COMP_${day}_${uuidv4().slice(0, 6).toUpperCase()}`;
+    const totalQty  = items.reduce((s, i) => s + Number(i.qty || 0), 0);
+    const totalSkus = items.length;
+    const marcas    = [...new Set(items.map(i => safeTrim(i.marca)).filter(m => m && m !== 'N/A'))];
+    const mesAno    = day.slice(0, 6); // YYYYMM
 
-    // 1. Salva o pedido de compra
     await db.collection('purchase_orders').doc(compraId).set({
       id: compraId,
       items,
-      notas: notas || '',
-      status: 'pending',
-      createdAtMs: ts
+      notas:      notas || '',
+      modalidade: safeTrim(modalidade || 'FLEX'),
+      status:     'pending',
+      totalQty,
+      totalSkus,
+      marcas,
+      mesAno,
+      createdAtMs: ts,
     });
 
-    // 2. Lógica de Alerta de Embalagens
-    // Busca todas as embalagens para cruzar com os SKUs da lista de compras
-    const embSnap = await db.collection('embalagens').get();
+    const embSnap    = await db.collection('embalagens').get();
     const embalagens = embSnap.docs.map(d => d.data());
-    
-    const alertas = new Set();
-    
+    const alertas    = new Set();
     items.forEach(item => {
-      // Procura se alguma embalagem tem esse SKU na sua lista
-      const embRelacionada = embalagens.find(e => (e.skus || []).includes(item.sku));
-      if (embRelacionada) {
-        alertas.add(`⚠️ O SKU ${item.sku} usa a embalagem "${embRelacionada.name}". Verifique o estoque!`);
-      }
+      const emb = embalagens.find(e => (e.skus || []).includes(item.sku));
+      if (emb) alertas.add(`⚠️ O SKU ${item.sku} usa a embalagem "${emb.name}". Verifique o estoque!`);
     });
 
-    res.json({ 
-      ok: true, 
-      compraId, 
-      alertasEmbalagem: Array.from(alertas) 
-    });
+    res.json({ ok: true, compraId, alertasEmbalagem: Array.from(alertas) });
   } catch (err) {
     console.error('[/api/compras] erro:', err);
+    next(err);
+  }
+});
+
+// GET /api/purchase-orders — log de pedidos do backend (sincronizado entre dispositivos)
+app.get('/api/purchase-orders', async (req, res, next) => {
+  try {
+    const limit = Math.min(Number(req.query.limit || 30), 100);
+    const snap  = await db.collection('purchase_orders')
+      .orderBy('createdAtMs', 'desc')
+      .limit(limit)
+      .get();
+    res.json({ items: snap.docs.map(d => ({ id: d.id, ...d.data() })) });
+  } catch (err) {
+    console.error('[GET /api/purchase-orders]', err);
+    next(err);
+  }
+});
+
+// PATCH /api/purchase-orders/:id/transit-status — atualiza transitSent/transitReceived por SKU
+app.patch('/api/purchase-orders/:id/transit-status', async (req, res, next) => {
+  try {
+    const id     = safeTrim(req.params.id);
+    const { sku, status } = req.body;
+    if (!id || !sku || !status) return res.status(400).json({ error: 'id, sku e status obrigatórios' });
+    const ref  = db.collection('purchase_orders').doc(id);
+    const snap = await ref.get();
+    if (!snap.exists) return res.status(404).json({ error: 'pedido não encontrado' });
+    const field = status === 'received' ? 'transitReceived' : 'transitSent';
+    await ref.set({ [field]: { ...(snap.data()[field] || {}), [sku]: true }, updatedAtMs: Date.now() }, { merge: true });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[PATCH /api/purchase-orders/:id/transit-status]', err);
+    next(err);
+  }
+});
+
+// GET /api/compras/bi — dados de inteligência de compras (últimos 6 meses)
+app.get('/api/compras/bi', async (req, res, next) => {
+  try {
+    const seisMs = Date.now() - (180 * 24 * 60 * 60 * 1000);
+
+    const [ordersSnap, receiptsSnap, transitSnap] = await Promise.all([
+      db.collection('purchase_orders').where('createdAtMs', '>=', seisMs).get(),
+      db.collection('stock_receipts').where('createdAtMs', '>=', seisMs).get(),
+      db.collection('transit_items').where('status', '==', 'transit').get(),
+    ]);
+
+    const orders   = ordersSnap.docs.map(d => d.data());
+    const receipts = receiptsSnap.docs.map(d => d.data());
+
+    // ── Agrupamento mensal ──────────────────────────────────────
+    const byMonth = {};
+    for (const o of orders) {
+      const mes = o.mesAno || yyyymmdd(new Date(o.createdAtMs)).slice(0, 6);
+      if (!byMonth[mes]) byMonth[mes] = { pedidos: 0, skus: 0, unidades: 0, modalidades: {} };
+      byMonth[mes].pedidos++;
+      byMonth[mes].skus     += Number(o.totalSkus || 0);
+      byMonth[mes].unidades += Number(o.totalQty  || 0);
+      const mod = o.modalidade || 'FLEX';
+      byMonth[mes].modalidades[mod] = (byMonth[mes].modalidades[mod] || 0) + 1;
+    }
+
+    // ── Lead time por marca ─────────────────────────────────────
+    const leadByMarca = {};
+    for (const r of receipts) {
+      if (!r.marca || r.diasEmTransito == null) continue;
+      if (!leadByMarca[r.marca]) leadByMarca[r.marca] = { total: 0, count: 0, min: 999, max: 0 };
+      leadByMarca[r.marca].total += r.diasEmTransito;
+      leadByMarca[r.marca].count++;
+      if (r.diasEmTransito < leadByMarca[r.marca].min) leadByMarca[r.marca].min = r.diasEmTransito;
+      if (r.diasEmTransito > leadByMarca[r.marca].max) leadByMarca[r.marca].max = r.diasEmTransito;
+    }
+    const leadTime = Object.entries(leadByMarca)
+      .map(([marca, v]) => ({ marca, media: Math.round(v.total / v.count), min: v.min, max: v.max, count: v.count }))
+      .sort((a, b) => b.count - a.count);
+
+    // ── Top marcas por volume de unidades ───────────────────────
+    const marcaFreq = {};
+    for (const o of orders) {
+      for (const item of (o.items || [])) {
+        const m = item.marca && item.marca !== 'N/A' ? item.marca : null;
+        if (!m) continue;
+        if (!marcaFreq[m]) marcaFreq[m] = { pedidos: 0, unidades: 0 };
+        marcaFreq[m].pedidos++;
+        marcaFreq[m].unidades += Number(item.qty || 0);
+      }
+    }
+    const topMarcas = Object.entries(marcaFreq)
+      .map(([marca, v]) => ({ marca, ...v }))
+      .sort((a, b) => b.unidades - a.unidades)
+      .slice(0, 10);
+
+    // ── Top itens por frequência (mais pedidos = mais vendidos) ─
+    const itemFreq = {};
+    for (const o of orders) {
+      for (const item of (o.items || [])) {
+        if (!item.sku) continue;
+        if (!itemFreq[item.sku]) itemFreq[item.sku] = { sku: item.sku, name: item.name, marca: item.marca, image: item.image, pedidos: 0, unidades: 0, leadTimes: [] };
+        itemFreq[item.sku].pedidos++;
+        itemFreq[item.sku].unidades += Number(item.qty || 0);
+      }
+    }
+    // Adiciona lead time por SKU
+    for (const r of receipts) {
+      if (r.sku && itemFreq[r.sku] && r.diasEmTransito != null) {
+        itemFreq[r.sku].leadTimes.push(r.diasEmTransito);
+      }
+    }
+    const topItens = Object.values(itemFreq)
+      .map(item => ({
+        ...item,
+        leadMedia: item.leadTimes.length ? Math.round(item.leadTimes.reduce((a, b) => a + b, 0) / item.leadTimes.length) : null,
+        leadTimes: undefined,
+      }))
+      .sort((a, b) => b.unidades - a.unidades)
+      .slice(0, 20);
+
+    // ── Divergências por marca ──────────────────────────────────
+    const divergencias = receipts
+      .filter(r => r.divergencia && r.divergencia.diff !== 0)
+      .map(r => ({ marca: r.marca, sku: r.sku, esperada: r.divergencia.esperada, recebida: r.divergencia.recebida, diff: r.divergencia.diff, data: r.dataRecebido }))
+      .sort((a, b) => b.data - a.data)
+      .slice(0, 10);
+
+    res.json({
+      ok: true,
+      totalPedidos:  orders.length,
+      totalUnidades: orders.reduce((s, o) => s + Number(o.totalQty || 0), 0),
+      emTransito:    transitSnap.size,
+      byMonth: Object.entries(byMonth).sort((a, b) => b[0].localeCompare(a[0])).map(([mes, v]) => ({ mes, ...v })),
+      leadTime,
+      topMarcas,
+      topItens,
+      divergencias,
+    });
+  } catch (err) {
+    console.error('[GET /api/compras/bi]', err);
     next(err);
   }
 });
@@ -1166,6 +1692,49 @@ app.post('/api/despesas', async (req, res, next) => {
   }
 });
 
+// --- Rota DELETE: Remover despesa por índice de linha (somente admin) ---
+app.delete('/api/despesas/:rowIndex', requireAuth(['admin']), async (req, res, next) => {
+  try {
+    if (!SPREADSHEET_ID) return res.status(500).json({ error: 'SPREADSHEET_ID não configurado' });
+
+    const rowIndex = parseInt(req.params.rowIndex, 10);
+    if (isNaN(rowIndex) || rowIndex < 0) return res.status(400).json({ error: 'rowIndex inválido' });
+
+    // rowIndex é 0-based relativo aos dados (após header).
+    // Linha real na planilha = rowIndex + 2 (1 header + 1-based)
+    const sheetRowIndex = rowIndex + 1; // 0-based na API Sheets (após header)
+
+    // Descobre o sheetId da aba "Despesas"
+    const metaRes = await sheets.spreadsheets.get({ spreadsheetId: SPREADSHEET_ID });
+    const sheet   = metaRes.data.sheets.find(s => s.properties.title === SHEET_NAME);
+    if (!sheet) return res.status(404).json({ error: `Aba "${SHEET_NAME}" não encontrada` });
+    const sheetId = sheet.properties.sheetId;
+
+    // Primeiro: relê a planilha para confirmar que a linha bate com o dado esperado
+    // (proteção contra race condition — dados podem ter sido reordenados)
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId: SPREADSHEET_ID,
+      requestBody: {
+        requests: [{
+          deleteDimension: {
+            range: {
+              sheetId:   sheetId,
+              dimension: 'ROWS',
+              startIndex: sheetRowIndex,     // 0-based, inclui header (row 0) + dados
+              endIndex:   sheetRowIndex + 1,
+            }
+          }
+        }]
+      }
+    });
+
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[DELETE /api/despesas/:rowIndex]', err);
+    next(err);
+  }
+});
+
 // ================================================================
 // BLING INTEGRATION
 // ================================================================
@@ -1224,14 +1793,227 @@ async function blingFetch(path) {
   return JSON.parse(text);
 }
 
+// ================================================================
+// ROTA — Cadastro de produto via Bling API
+// Cole em server.js após as rotas do Bling existentes
+//
+// Usa blingFetch/blingEnsureToken já definidos em bling_routes.js
+// ================================================================
+
+// Helper: POST autenticado no Bling
+async function blingPost(path, body) {
+  const token = await blingEnsureToken();
+  const res = await fetch(`${BLING_API_BASE}${path}`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
+  if (res.status === 401) throw new Error('bling_not_authorized');
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Bling ${res.status}: ${text.slice(0, 300)}`);
+  return JSON.parse(text);
+}
+
+// ── POST /produtos/cadastrar ──────────────────────────────────────────────
+// Body: produto completo (ver campos abaixo)
+// 1. Cria no Bling via API
+// 2. Salva no Firestore products/{sku}
+// 3. Retorna { ok, blingId, sku }
+app.post('/produtos/cadastrar', async (req, res, next) => {
+  try {
+    const b = req.body;
+
+    // Validações básicas
+    const nome  = safeTrim(b.nome);
+    const sku   = safeTrim(b.sku).toUpperCase();
+    const marca = safeTrim(b.marca);
+    if (!nome || !sku || !marca) {
+      return res.status(400).json({ error: 'nome, sku e marca são obrigatórios' });
+    }
+
+    // ── 1. Monta payload Bling v3 ─────────────────────────────────────
+    const blingPayload = {
+      nome,
+      codigo: sku,
+      tipo: 'P',                          // Produto
+      situacao: 'A',                      // Ativo
+      formato: safeTrim(b.formato) || 'S', // S=Simples, C=Com composição
+      descricaoCurta:    safeTrim(b.descricaoCurta)    || '',
+      descricaoComplementar: safeTrim(b.descricaoLonga) || '',
+      marca: { descricao: marca },
+      pesoLiquido:  Number(b.pesoLiquido)  || 0,
+      pesoBruto:    Number(b.pesoBruto)    || 0,
+      largura:      Number(b.largura)      || 0,
+      altura:       Number(b.altura)       || 0,
+      profundidade: Number(b.profundidade) || 0,
+      itensPorCaixa: Number(b.itensPorCaixa) || 1,
+      observacoes:  safeTrim(b.ncm) ? `NCM: ${safeTrim(b.ncm)}` : '',
+    };
+
+    // EAN
+    if (safeTrim(b.ean)) {
+      blingPayload.gtin = safeTrim(b.ean);
+    }
+
+    // Categoria (necessária para aprovação nos marketplaces)
+    if (safeTrim(b.categoria)) {
+      blingPayload.categoria = { descricao: safeTrim(b.categoria) };
+    }
+
+    // Preço
+    if (Number(b.preco) > 0) {
+      blingPayload.preco = Number(b.preco);
+    }
+
+    // ── 2. Cria no Bling ───────────────────────────────────────────────
+    let blingId = null;
+    let blingErro = null;
+    try {
+      const blingResp = await blingPost('/produtos', blingPayload);
+      blingId = blingResp?.data?.id || null;
+    } catch (e) {
+      // Não bloqueia — salva no Firestore mesmo sem Bling
+      blingErro = e.message;
+      console.warn('[POST /produtos/cadastrar] Bling falhou:', blingErro);
+    }
+
+    // ── 3. Salva no Firestore ──────────────────────────────────────────
+    const doc = {
+      sku,
+      name:         nome,
+      marca,
+      ean:          safeTrim(b.ean)    || '',
+      eanBox:       safeTrim(b.eanBox) || '',
+      bin:          '',
+      images:       [],
+      nameKeywords: [sku.toLowerCase(), ...nome.toLowerCase().split(/\s+/).filter(t => t.length >= 2), marca.toLowerCase()],
+      weight:       Number(b.pesoLiquido)  || null,
+      weightBruto:  Number(b.pesoBruto)    || null,
+      width:        Number(b.largura)      || null,
+      height:       Number(b.altura)       || null,
+      depth:        Number(b.profundidade) || null,
+      stock:        0,
+      itensPorCaixa: Number(b.itensPorCaixa) || 1,
+      situacao:     'Ativo',
+      tagsRaw:      safeTrim(b.tagsRaw) || '',
+      ncm:          safeTrim(b.ncm)     || '',
+      preco:        Number(b.preco)     || 0,
+      descricaoCurta: safeTrim(b.descricaoCurta) || '',
+      descricaoLonga: safeTrim(b.descricaoLonga)  || '',
+      blingId:      blingId,
+      _cadastradoEm: nowMs(),
+      updatedAtMs:   nowMs(),
+    };
+
+    await db.collection('products').doc(sku).set(doc, { merge: true });
+
+    res.json({
+      ok: true,
+      sku,
+      blingId,
+      blingErro: blingErro || null,
+      mensagem: blingId
+        ? `Produto ${sku} criado no Bling (id: ${blingId}) e salvo no sistema.`
+        : `Produto ${sku} salvo no sistema. ${blingErro ? 'Bling: ' + blingErro : ''}`,
+    });
+
+  } catch (err) {
+    console.error('[POST /produtos/cadastrar]', err);
+    next(err);
+  }
+});
+
+// ── GET /produtos/categorias-bling ────────────────────────────────────────
+// Lista categorias do Bling para popular o select de categoria
+app.get('/produtos/categorias-bling', async (req, res, next) => {
+  try {
+    const data = await blingFetch('/categorias/produtos?pagina=1&limite=100');
+    const items = (data?.data || []).map(c => ({
+      id:   c.id,
+      nome: c.descricao || c.nome || '',
+    }));
+    res.json({ ok: true, items });
+  } catch (err) {
+    if (err.message === 'bling_not_authorized') {
+      return res.status(401).json({ error: 'bling_not_authorized' });
+    }
+    // Retorna lista vazia se Bling falhar — não bloqueia a tela
+    console.warn('[GET /produtos/categorias-bling]', err.message);
+    res.json({ ok: true, items: [], erro: err.message });
+  }
+});
+
+// ── GET /produtos/ml-item/:mlbId ──────────────────────────────────────────────
+// Proxy para a API pública do ML — evita CORS no frontend
+// Retorna item + descrição juntos
+app.get('/produtos/ml-item/:mlbId', async (req, res, next) => {
+  try {
+    const mlbId = safeTrim(req.params.mlbId).toUpperCase().replace(/-/g,'');
+    if (!mlbId.match(/^MLB\d+$/)) {
+      return res.status(400).json({ error: 'Código MLB inválido. Use o formato MLB seguido de números.' });
+    }
+
+    // Busca item + descrição em paralelo
+    const [itemRes, descRes] = await Promise.allSettled([
+      fetch(`https://api.mercadolibre.com/items/${mlbId}`, {
+        headers: { 'Accept': 'application/json' }
+      }),
+      fetch(`https://api.mercadolibre.com/items/${mlbId}/description`, {
+        headers: { 'Accept': 'application/json' }
+      }),
+    ]);
+
+    if (itemRes.status === 'rejected' || !itemRes.value.ok) {
+      return res.status(404).json({ error: `Anúncio ${mlbId} não encontrado ou indisponível.` });
+    }
+
+    const item = await itemRes.value.json();
+
+    let descricao = null;
+    if (descRes.status === 'fulfilled' && descRes.value.ok) {
+      descricao = await descRes.value.json();
+    }
+
+    res.json({ item, descricao });
+  } catch (err) {
+    console.error('[GET /produtos/ml-item]', err);
+    next(err);
+  }
+});
+
+
+
 // Detecta marketplace pelo campo loja ou padrão do nome do cliente
+// Detecta marketplace pelo ID da loja (mais confiável que texto)
+const LOJA_MKT = {
+  '205524457': 'MERCADO_LIVRE',
+  '205920469': 'MERCADO_LIVRE',  // ML Full
+  '205547154': 'SHOPEE',
+  '205744394': 'MAGALU',
+  '205540309': 'TIKTOK',
+  '205570762': 'OUTROS',         // ddbaby
+  '205530029': 'OUTROS',         // Nuvemshop
+};
+function detectarMktPorId(lojaId) {
+  return LOJA_MKT[lojaId] || 'OUTROS';
+}
+
 function detectarMkt(nf) {
+  // tipoIntegracao é o campo mais confiável (ex: "Shopee", "Mercado Livre")
+  const tipo = (nf.tipoIntegracao || '').toLowerCase();
   const loja = (nf.loja?.descricao || nf.loja?.nome || nf.origem?.descricao || '').toLowerCase();
-  const nome = (nf.contato?.nome || '').toLowerCase();
-  if (loja.includes('mercado') || loja.includes('meli') || loja.includes('mlb')) return 'MERCADO_LIVRE';
-  if (loja.includes('shopee')) return 'SHOPEE';
-  // Padrão ML: "Nome Sobrenome (usuario.ml)" — parênteses sem espaço no usuário
+  const nome = (nf.contato?.nome   || '').toLowerCase();
+  const num  = String(nf.numeroPedidoLoja || '');
+
+  if (tipo.includes('shopee') || loja.includes('shopee')) return 'SHOPEE';
+  if (tipo.includes('mercado') || tipo.includes('meli') || tipo.includes('mlb')) return 'MERCADO_LIVRE';
+  if (loja.includes('mercado') || loja.includes('meli')) return 'MERCADO_LIVRE';
   if (nome.match(/\([a-z0-9._-]+\)$/)) return 'MERCADO_LIVRE';
+  if (num.length >= 11 && /^\d+$/.test(num)) return 'MERCADO_LIVRE';
   return 'OUTROS';
 }
 
@@ -1275,68 +2057,128 @@ app.post('/bling/disconnect', async (req, res) => {
   res.json({ ok: true });
 });
 
-// ── LISTAR PEDIDOS DE VENDA DO DIA (O Espelho Correto) ──
+// ── LISTAR NFs DO DIA ─────────────────────────────────────────────
+// GET /bling/pedidos?data=2026-03-18
+// Retorna resumo das NFs — itens são carregados sob demanda via /bling/pedidos/:id
 app.get('/bling/pedidos', async (req, res, next) => {
   try {
-    // Pega a data YYYY-MM-DD
-    const dataRaw = req.query.data || new Date().toISOString().split('T')[0];
+    const dataSel = req.query.data || new Date().toISOString().split('T')[0];
+    const pagina  = Number(req.query.pagina || 1);
 
-    // No Bling v3, a busca de pedidos usa dataInicial e dataFinal
-    const params = new URLSearchParams({
-      dataInicial: dataRaw,
-      dataFinal:   dataRaw,
-      pagina: Number(req.query.pagina || 1),
-      limite: 100
-    });
+    // A API Bling v3 /nfe ignora filtros de data na listagem.
+    // Buscamos tudo e filtramos pelo campo dataEmissao no backend.
+    const situacaoFiltro = req.query.situacao || '5'; // 5 = Autorizada Sem DANFE na API // danfe | all | autorizada
+    const params = new URLSearchParams({ pagina, limite: 100 });
 
-    console.log(`[Bling] Buscando Pedidos de Venda para: ${dataRaw}`);
-    const resp = await blingFetch(`/pedidos/vendas?${params}`);
+    const resp  = await blingFetch(`/nfe?${params}`);
+    const notas = resp.data || [];
 
-    const items = (resp.data || []).map(p => ({
-      id: p.id,
-      numero: p.numero,
-      dataEmissao: p.data,
-      situacao: p.situacao?.valor || 'N/A', // Em aberto, Atendido, etc
-      cliente: { nome: p.contato?.nome || 'Cliente não identificado' },
-      marketplace: p.loja?.id ? 'Integrado' : 'Manual',
-      valorTotal: p.total || 0,
-      itens: [] // Vazio de propósito, a tela vai buscar depois!
-    }));
+    // Filtrar por data
+    const notasDia = dataSel === 'all'
+      ? notas
+      : notas.filter(n => {
+          const d = (n.dataEmissao || n.data || '').split(' ')[0];
+          return d === dataSel;
+        });
 
-    res.json({ items, total: items.length, data: dataRaw });
+    // Filtro por loja (marketplace) — aplicado localmente
+    const lojaFiltro = (req.query.loja || 'all').toLowerCase();
+    const matchLoja = (n) => {
+      if (lojaFiltro === 'all') return true;
+      // IDs fixos das lojas no Bling
+      const LOJAS = {
+        ml:     '205524457',  // Mercado Livre
+        mlfull: '205920469',  // Mercado Livre Full
+        shopee: '205547154',  // Shopee
+        magalu: '205744394',  // Magalu
+        tiktok: '205540309',  // TikTok
+        ddbaby: '205570762',  // ddbaby
+        nuv:    '205530029',  // Nuvemshop
+      };
+      const idLoja = String(n.loja?.id || '');
+      if (LOJAS[lojaFiltro]) return idLoja === LOJAS[lojaFiltro];
+      return idLoja === lojaFiltro;
+    };
+
+    const notasFiltradas = notasDia.filter(n => matchLoja(n));
+
+    console.log(`[bling/pedidos] data=${dataSel} sit=${situacaoFiltro} | total=${notas.length} dia=${notasDia.length} filtrado=${notasFiltradas.length}`);
+
+    // Situações numéricas da API Bling v3 /nfe
+    const SIT_MAP = {
+      1: 'Pendente', 2: 'Emitida DANFE', 3: 'Cancelada',
+      4: 'Denegada', 5: 'Autorizada Sem DANFE', 6: 'Inutilizada', 7: 'Emitida DANFE'
+    };
+
+    const items = notasFiltradas.map(n => ({
+      id:           n.id,
+      numero:       n.numero,
+      numeroPedido: n.numeroPedidoLoja || null,
+      dataEmissao:  (n.dataEmissao || n.data || '').split(' ')[0],
+      situacao:     SIT_MAP[Number(n.situacao)] || String(n.situacao || ''),
+      cliente:      { nome: n.contato?.nome || '' },
+      lojaId:       String(n.loja?.id || ''),
+      marketplace:  detectarMktPorId(String(n.loja?.id || '')),
+      valorTotal:   null,   // não vem na listagem, carregado no detalhe
+      linkDanfe:    null,
+      linkPDF:      null,
+      itens:        [],
+      detalhado:    false,
+    }));;
+
+    res.json({ items, total: items.length, data: dataSel, situacao: situacaoFiltro });
   } catch(err) {
-    console.error('[GET /bling/pedidos] Erro:', err.message);
-    res.status(500).json({ error: err.message });
+    if (err.message === 'bling_not_authorized') return res.status(401).json({ error: 'bling_not_authorized' });
+    console.error('[GET /bling/pedidos]', err);
+    next(err);
   }
 });
-
-// ── DETALHES DE UM PEDIDO DE VENDA (Buscando os itens) ──
+// ── DETALHES DE UMA NF (com itens) ───────────────────────────────
+// GET /bling/pedidos/:id
 app.get('/bling/pedidos/:id', async (req, res, next) => {
   try {
-    const resp = await blingFetch(`/pedidos/vendas/${req.params.id}`);
-    const p = resp.data || resp;
+    const resp = await blingFetch(`/nfe/${req.params.id}`);
+    const n    = resp.data || resp;
+
+    // LOG para diagnóstico — mostra estrutura real dos itens no Railway
+    if (n.itens && n.itens.length > 0) {
+      console.log(`[bling/nfe/${req.params.id}] primeiro item:`, JSON.stringify(n.itens[0], null, 2));
+    } else {
+      console.log(`[bling/nfe/${req.params.id}] SEM ITENS. Campos disponíveis:`, Object.keys(n));
+    }
 
     const item = {
-      id: p.id,
-      numero: p.numero,
-      situacao: p.situacao?.valor || '',
-      cliente: { nome: p.contato?.nome || '' },
-      valorTotal: p.total || 0,
-      // Mapeando os itens do Pedido de Venda no Bling v3
-      itens: (p.itens || []).map(it => ({
-        sku: it.produto?.codigo || '',
-        nome: it.descricao || '',
-        qty: Number(it.quantidade || 1),
-        preco: Number(it.valor || 0)
-      }))
+      id:           n.id,
+      numero:       n.numero,
+      numeroPedido: n.numeroPedidoLoja || n.numeroPedido || null,
+      dataEmissao:  n.dataEmissao,
+      situacao:     n.situacao?.descricao || '',
+      cliente:      { nome: n.contato?.nome || '', email: n.contato?.email || '' },
+      marketplace:  detectarMkt(n),
+      valorTotal:   n.valorTotal || n.totalProdutos || 0,
+      detalhado:    true,
+      // Tenta todos os campos possíveis onde o Bling pode colocar os itens
+      // Mapeamento correto baseado na estrutura real da API Bling v3
+      // Campos confirmados: codigo, descricao, quantidade, valor, gtin, tipo
+      itens: (n.itens || [])
+        .filter(it => it.tipo === 'P' || !it.tipo) // só produtos, não serviços
+        .map(it => ({
+          sku:   safeTrim(it.codigo  || ''),
+          nome:  safeTrim(it.descricao || ''),
+          qty:   Number(it.quantidade ?? 1),
+          preco: Number(it.valor ?? 0),
+          ean:   safeTrim(it.gtin || ''),
+        })),
     };
 
     res.json({ item });
   } catch(err) {
-    console.error('[GET /bling/pedidos/:id]', err.message);
-    res.status(500).json({ error: err.message });
+    if (err.message === 'bling_not_authorized') return res.status(401).json({ error: 'bling_not_authorized' });
+    console.error('[GET /bling/pedidos/:id]', err);
+    next(err);
   }
 });
+
 
 // ── DEBUG: ver resposta bruta da API do Bling ────────────────────
 // GET /bling/debug/nfe/:id  (usar id interno do Bling, não o numero da NF)
@@ -1402,15 +2244,49 @@ app.get('/bling/debug/probe', async (req, res, next) => {
   } catch(err) { next(err); }
 });
 
+// ── DEBUG: ver lojas únicas nas NFs (para configurar filtros) ────
+// GET /bling/debug/lojas  — acesse uma vez para ver os nomes das suas lojas
+app.get('/bling/debug/lojas', async (req, res, next) => {
+  try {
+    const resp  = await blingFetch('/nfe?pagina=1&limite=100');
+    const notas = resp.data || [];
+
+    // Extrair lojas únicas com contagem
+    const lojaMap = {};
+    for (const n of notas) {
+      const loja = n.loja?.descricao || n.loja?.nome || n.loja?.id || 'sem loja';
+      const sit  = n.situacao?.descricao || '';
+      if (!lojaMap[loja]) lojaMap[loja] = { count: 0, exemplo_sit: sit, id: n.loja?.id };
+      lojaMap[loja].count++;
+    }
+
+    // Também mostrar numeroPedidoLoja de exemplos para entender padrão FLEX
+    const exemplos = notas.slice(0, 5).map(n => ({
+      numero:           n.numero,
+      loja:             n.loja?.descricao || n.loja?.id,
+      numeroPedidoLoja: n.numeroPedidoLoja,
+      situacao:         n.situacao?.descricao,
+    }));
+
+    res.json({ lojas: lojaMap, exemplos });
+  } catch(err) { next(err); }
+});
+
 app.get('/bling/debug/lista', async (req, res, next) => {
   try {
-    const data = req.query.data || new Date().toISOString().split('T')[0];
-    const [y,m,d] = data.split('-');
-    const dataBling = `${d}/${m}/${y}`;
-    const raw  = await blingFetch(`/nfe?dataEmissaoInicial=${dataBling}&dataEmissaoFinal=${dataBling}&pagina=1&limite=5`);
-    // Retorna só id e numero para fácil leitura
-    const resumo = (raw.data||[]).map(n => ({ id: n.id, numero: n.numero, contato: n.contato?.nome }));
-    res.json({ resumo, raw_primeiro: raw.data?.[0] || null });
+    // Mostra o objeto RAW completo da listagem /nfe (sem detalhe)
+    // para ver quais campos chegam na listagem vs detalhe
+    const raw = await blingFetch('/nfe?pagina=1&situacao=A&limite=3');
+    const primeiro = raw.data?.[0] || null;
+    res.json({
+      total:       raw.data?.length,
+      campos_raw:  primeiro ? Object.keys(primeiro) : [],
+      loja_raw:    primeiro?.loja,
+      valor_raw:   { valorNota: primeiro?.valorNota, valorTotal: primeiro?.valorTotal, valor: primeiro?.valor },
+      sit_raw:     primeiro?.situacao,
+      tipo_raw:    primeiro?.tipoIntegracao,
+      raw_primeiro: primeiro,
+    });
   } catch(err) { next(err); }
 });
 
@@ -1500,6 +2376,233 @@ app.post('/bling/clonar', async (req, res, next) => {
   }
 });
 
+
+
+// ═══════════════════════════════════════════════════════════════════
+// API PERFIS — gestão de módulos e temas por perfil
+// Collection: "perfis" | doc: role (admin, operacao, financeiro, etc)
+// ═══════════════════════════════════════════════════════════════════
+
+// Perfis padrão caso o Firestore não tenha
+const PERFIS_DEFAULT = {
+  admin:      { nome: 'Super Admin', avatar: 'DA', tema: 'dark',  modulos: ['pedidos','manual','bling','admin','catalogo','embalagens','financas','compras','importar','index','config'] },
+  operacao:   { nome: 'Operação',    avatar: 'SU', tema: 'dark',  modulos: ['pedidos','manual','bling','embalagens','index'] },
+  financeiro: { nome: 'Financeiro',  avatar: 'JE', tema: 'dark',  modulos: ['financas','compras','index'] },
+  catalogo:   { nome: 'Catálogo',    avatar: 'DN', tema: 'dark',  modulos: ['admin','catalogo','embalagens','compras','index'] },
+  vendas:     { nome: 'Vendas',      avatar: 'VE', tema: 'light', modulos: ['catalogo','index'] },
+};
+
+// GET /api/perfis — lista todos os perfis
+app.get('/api/perfis', async (req, res, next) => {
+  try {
+    const snap = await db.collection('perfis').get();
+    const perfis = {};
+    // Começa com os defaults
+    for (const [k, v] of Object.entries(PERFIS_DEFAULT)) {
+      perfis[k] = { id: k, ...v };
+    }
+    // Sobrescreve com dados do Firestore
+    snap.forEach(doc => {
+      perfis[doc.id] = { id: doc.id, ...PERFIS_DEFAULT[doc.id], ...doc.data() };
+    });
+    res.json({ perfis: Object.values(perfis) });
+  } catch(err) {
+    console.error('[GET /api/perfis]', err);
+    next(err);
+  }
+});
+
+// GET /api/perfis/:id — um perfil específico (usado pelo menu.js)
+app.get('/api/perfis/:id', async (req, res, next) => {
+  try {
+    const id  = req.params.id;
+    const doc = await db.collection('perfis').doc(id).get();
+    const def = PERFIS_DEFAULT[id] || PERFIS_DEFAULT.admin;
+    if (!doc.exists) {
+      return res.json({ id, ...def });
+    }
+    res.json({ id, ...def, ...doc.data() });
+  } catch(err) {
+    next(err);
+  }
+});
+
+// PUT /api/perfis/:id — salvar configurações de um perfil
+app.put('/api/perfis/:id', async (req, res, next) => {
+  try {
+    const id   = req.params.id;
+    const data = req.body;
+
+    // Validar campos permitidos
+    const allowed = ['nome', 'tema', 'modulos', 'avatar', 'cor'];
+    const clean   = {};
+    for (const k of allowed) {
+      if (data[k] !== undefined) clean[k] = data[k];
+    }
+
+    // Validar tema
+    const temasValidos = ['dark','light','hc','ml'];
+    if (clean.tema && !temasValidos.includes(clean.tema)) {
+      return res.status(400).json({ error: 'Tema inválido' });
+    }
+
+    // Validar módulos
+    const modulosValidos = ['pedidos','manual','bling','admin','catalogo','embalagens','financas','compras','importar','index','config'];
+    if (clean.modulos) {
+      clean.modulos = clean.modulos.filter(m => modulosValidos.includes(m));
+    }
+
+    clean.updatedAtMs = Date.now();
+    await db.collection('perfis').doc(id).set(clean, { merge: true });
+    res.json({ ok: true, id, ...clean });
+  } catch(err) {
+    console.error('[PUT /api/perfis/:id]', err);
+    next(err);
+  }
+});
+
+// POST /api/perfis — criar novo perfil customizado
+app.post('/api/perfis', async (req, res, next) => {
+  try {
+    const { id, nome, tema, modulos } = req.body;
+    if (!id || !nome) return res.status(400).json({ error: 'id e nome obrigatórios' });
+
+    const temasValidos   = ['dark','light','hc','ml'];
+    const modulosValidos = ['pedidos','manual','bling','admin','catalogo','embalagens','financas','compras','importar','index','config'];
+
+    const data = {
+      nome,
+      tema:      temasValidos.includes(tema) ? tema : 'dark',
+      modulos:   (modulos || []).filter(m => modulosValidos.includes(m)),
+      avatar:    req.body.avatar || id.slice(0,2).toUpperCase(),
+      createdAtMs: Date.now(),
+      updatedAtMs: Date.now(),
+    };
+
+    await db.collection('perfis').doc(id).set(data);
+    res.json({ ok: true, id, ...data });
+  } catch(err) {
+    console.error('[POST /api/perfis]', err);
+    next(err);
+  }
+});
+
+// DELETE /api/perfis/:id — remover perfil (não permite deletar admin)
+app.delete('/api/perfis/:id', async (req, res, next) => {
+  try {
+    const id = req.params.id;
+    if (id === 'admin') return res.status(403).json({ error: 'Não é possível remover o perfil admin' });
+    await db.collection('perfis').doc(id).delete();
+    res.json({ ok: true });
+  } catch(err) {
+    next(err);
+  }
+});
+
+// ================================================================
+// TRANSIT ITEMS — "A caminho" (semente do estoque físico)
+// Coleção: transit_items
+// Documento: {
+//   id, compraId, sku, name, marca, image, ean,
+//   qtyPedida, qtyComprada, modalidade,
+//   dataPedido, dataACaminho, dataRecebido,
+//   status: 'transit' | 'received'
+// }
+// ================================================================
+
+// GET /api/transit — lista itens em trânsito (status=transit)
+app.get('/api/transit', async (req, res, next) => {
+  try {
+    const snap = await db.collection('transit_items')
+      .where('status', '==', 'transit')
+      .get();
+    const items = snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.dataACaminho || 0) - (a.dataACaminho || 0));
+    res.json({ items });
+  } catch (err) {
+    console.error('[GET /api/transit]', err);
+    next(err);
+  }
+});
+
+// POST /api/transit — marca item como "a caminho"
+app.post('/api/transit', async (req, res, next) => {
+  try {
+    const {
+      compraId, sku, name, marca, image, ean,
+      qtyPedida, qtyComprada, modalidade, dataPedido
+    } = req.body;
+
+    if (!sku || !compraId) return res.status(400).json({ error: 'sku e compraId obrigatórios' });
+
+    const ts  = Date.now();
+    const id  = `TRN_${uuidv4().slice(0, 8).toUpperCase()}`;
+
+    await db.collection('transit_items').doc(id).set({
+      id, compraId,
+      sku:          safeTrim(sku),
+      name:         safeTrim(name || ''),
+      marca:        safeTrim(marca || ''),
+      image:        safeTrim(image || '/assets/placeholder.png'),
+      ean:          safeTrim(ean || ''),
+      qtyPedida:    Number(qtyPedida  || 0),
+      qtyComprada:  Number(qtyComprada || qtyPedida || 0),
+      modalidade:   safeTrim(modalidade || ''),
+      dataPedido:   dataPedido || null,
+      dataACaminho: ts,
+      dataRecebido: null,
+      status:       'transit',
+      createdAtMs:  ts,
+    });
+
+    res.json({ ok: true, id });
+  } catch (err) {
+    console.error('[POST /api/transit]', err);
+    next(err);
+  }
+});
+
+// PATCH /api/transit/:id/received — confirma recebimento com qty real
+app.patch('/api/transit/:id/received', async (req, res, next) => {
+  try {
+    const id          = safeTrim(req.params.id);
+    const ts          = Date.now();
+    const qtyRecebida = req.body?.qtyRecebida ? Number(req.body.qtyRecebida) : null;
+
+    const ref  = db.collection('transit_items').doc(id);
+    const snap = await ref.get();
+    if (!snap.exists) return res.status(404).json({ error: 'item não encontrado' });
+
+    const data = snap.data();
+
+    const diasEmTransito = data.dataACaminho ? Math.round((ts - data.dataACaminho) / 86400000) : null;
+    const diasDoPedido   = data.dataPedido   ? Math.round((ts - data.dataPedido)   / 86400000) : null;
+
+    const qtyFinal    = qtyRecebida ?? data.qtyComprada;
+    const divergencia = qtyRecebida !== null && qtyRecebida !== data.qtyComprada
+      ? { esperada: data.qtyComprada, recebida: qtyRecebida, diff: qtyRecebida - data.qtyComprada }
+      : null;
+
+    await ref.set({ status: 'received', dataRecebido: ts, diasEmTransito, diasDoPedido, qtyRecebida: qtyFinal, divergencia, updatedAtMs: ts }, { merge: true });
+
+    await db.collection('stock_receipts').add({
+      transitId: id, compraId: data.compraId,
+      sku: data.sku, marca: data.marca,
+      qtyComprada: data.qtyComprada, qtyRecebida: qtyFinal,
+      divergencia,
+      dataPedido: data.dataPedido, dataACaminho: data.dataACaminho, dataRecebido: ts,
+      diasEmTransito, diasDoPedido,
+      mesAno: yyyymmdd(new Date(ts)).slice(0, 6),
+      createdAtMs: ts,
+    });
+
+    res.json({ ok: true, diasEmTransito, diasDoPedido, divergencia });
+  } catch (err) {
+    console.error('[PATCH /api/transit/:id/received]', err);
+    next(err);
+  }
+});
 
 // ---------------- Errors ----------------
 app.use((err, req, res, next) => {

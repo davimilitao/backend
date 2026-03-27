@@ -8,69 +8,78 @@
   <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/erp.css" />
   <style>
-    /* Layout split: busca esquerda + painel direita */
     .admin-layout {
       display: grid;
-      grid-template-columns: 280px 1fr;
+      grid-template-columns: 300px 1fr;
       height: calc(100vh - 72px);
       overflow: hidden;
     }
-    @media (max-width: 860px) {
-      .admin-layout { grid-template-columns: 1fr; height: auto; }
-    }
+    @media (max-width: 860px) { .admin-layout { grid-template-columns: 1fr; height: auto; } }
 
-    /* Coluna esquerda — busca */
-    .admin-search-col {
-      border-right: 1px solid var(--border-subtle);
-      display: flex; flex-direction: column; overflow: hidden;
+    .admin-search-col { border-right: 1px solid var(--border-subtle); display: flex; flex-direction: column; overflow: hidden; }
+    .left-tab-nav { display: flex; border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
+    .left-tab-btn {
+      flex: 1; background: none; border: none; border-bottom: 2px solid transparent;
+      padding: 10px 8px 8px; font-family: var(--font-body); font-size: 12px; font-weight: 700;
+      color: var(--text-muted); cursor: pointer;
+      transition: color var(--transition-fast), border-color var(--transition-fast);
     }
-    .admin-search-head {
-      padding: 14px; border-bottom: 1px solid var(--border-subtle); flex-shrink: 0;
+    .left-tab-btn:hover  { color: var(--text-primary); }
+    .left-tab-btn.active { color: var(--accent-blue); border-bottom-color: var(--accent-blue); }
+
+    .admin-search-head { padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
+    .search-row { display: flex; gap: 6px; align-items: center; }
+    .search-hint { font-size: 11px; color: var(--text-muted); margin-top: 5px; min-height: 15px; }
+    .search-filters { display: flex; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
+    .filter-chip {
+      font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--border-default); background: var(--depth-4); color: var(--text-muted); transition: all .15s;
     }
-    .search-hint { font-size: 11px; color: var(--text-muted); margin-top: 6px; min-height: 16px; }
+    .filter-chip:hover { border-color: var(--accent-blue); color: var(--accent-blue); }
+    .filter-chip.active { background: rgba(59,130,246,.12); border-color: rgba(59,130,246,.3); color: var(--accent-blue); }
+    .filter-chip.warn.active { background: rgba(245,200,66,.12); border-color: rgba(245,200,66,.3); color: var(--accent-yellow); }
+    .btn-clear-search { background: none; border: none; cursor: pointer; color: var(--text-muted); font-size: 18px; padding: 0 4px; line-height: 1; display: none; }
+    .btn-clear-search:hover { color: var(--text-primary); }
+
     .results-list { flex: 1; overflow-y: auto; }
     .results-list::-webkit-scrollbar { width: 3px; }
     .results-list::-webkit-scrollbar-thumb { background: var(--depth-5); border-radius: 2px; }
-
-    .result-item {
-      display: flex; align-items: center; gap: 10px;
-      padding: 10px 14px; cursor: pointer;
-      border-bottom: 1px solid var(--border-subtle);
-      transition: background var(--transition-fast);
-    }
-    .result-item:hover { background: var(--depth-4); }
+    .result-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; border-bottom: 1px solid var(--border-subtle); transition: background var(--transition-fast); }
+    .result-item:hover  { background: var(--depth-4); }
     .result-item.active { background: rgba(59,130,246,.08); border-right: 3px solid var(--accent-blue); }
-    .ri-img { width: 40px; height: 40px; border-radius: var(--r-sm); object-fit: cover; background: var(--depth-5); flex-shrink: 0; }
+    .ri-img  { width: 38px; height: 38px; border-radius: var(--r-sm); object-fit: cover; background: var(--depth-5); flex-shrink: 0; }
     .ri-info { flex: 1; min-width: 0; }
-    .ri-sku { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--accent-blue); font-weight: 700; }
+    .ri-sku  { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--accent-blue); font-weight: 700; }
     .ri-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
     .ri-status { display: flex; gap: 4px; margin-top: 3px; align-items: center; }
     .dot-photo { width: 7px; height: 7px; border-radius: 50%; background: var(--depth-5); border: 1px solid var(--border-default); }
     .dot-photo.has { background: var(--accent-green); border-color: transparent; }
 
-    /* Coluna direita — painel */
-    .admin-panel-col { overflow-y: auto; }
+    .results-nav { padding: 8px 12px; border-top: 1px solid var(--border-subtle); display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    .admin-panel-col { overflow-y: auto; display: flex; flex-direction: column; }
     .admin-panel-col::-webkit-scrollbar { width: 4px; }
     .admin-panel-col::-webkit-scrollbar-thumb { background: var(--depth-4); border-radius: 2px; }
-
-    .no-sel {
-      height: 100%; display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      gap: 10px; color: var(--text-muted); text-align: center; padding: 40px;
-    }
+    .no-sel { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--text-muted); text-align: center; padding: 40px; }
     .no-sel-icon { font-size: 44px; opacity: .15; }
     .no-sel h3 { font-size: 16px; color: var(--text-secondary); }
-    .no-sel p { font-size: 13px; max-width: 300px; line-height: 1.6; }
+    .no-sel p  { font-size: 13px; max-width: 300px; line-height: 1.6; }
 
-    /* Produto Panel */
+    /* Skeleton */
+    .skeleton { background: var(--depth-4); border-radius: var(--r-sm); animation: sk 1.2s ease-in-out infinite; }
+    @keyframes sk { 0%,100%{opacity:.4} 50%{opacity:.85} }
+    .panel-loading { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+
+    /* Produto */
     .prod-panel { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
-
     .prod-hdr { background: var(--depth-3); border: 1px solid var(--border-default); border-radius: var(--r-lg); padding: 18px 20px; }
-    .prod-name { font-family: var(--font-display); font-size: 18px; font-weight: 700; line-height: 1.3; }
+    .prod-name { font-family: var(--font-display); font-size: 17px; font-weight: 700; line-height: 1.3; }
     .prod-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
     .ptag { font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: var(--r-full); background: var(--depth-5); color: var(--text-secondary); border: 1px solid var(--border-default); }
     .ptag-blue { background: rgba(59,130,246,.1); color: var(--accent-blue); border-color: rgba(59,130,246,.2); }
     .ptag-warn { background: rgba(245,200,66,.1); color: var(--accent-yellow); border-color: rgba(245,200,66,.2); }
+    .ptag-marca { cursor: pointer; border-style: dashed; transition: all .15s; }
+    .ptag-marca:hover { background: rgba(59,130,246,.15); border-color: var(--accent-blue); color: var(--accent-blue); }
 
     .bling-section { margin-top: 14px; }
     .bling-badge { display: inline-flex; align-items: center; gap: 4px; background: rgba(59,130,246,.08); border: 1px solid rgba(59,130,246,.15); border-radius: var(--r-full); padding: 3px 9px; font-size: 10px; font-weight: 700; color: var(--accent-blue); }
@@ -82,18 +91,25 @@
     .bling-val { font-family: 'Space Mono', monospace; font-size: 14px; font-weight: 700; margin-top: 3px; }
     .bling-val.empty { color: var(--text-muted); font-size: 12px; }
 
-    /* Seções */
     .section { background: var(--depth-3); border: 1px solid var(--border-default); border-radius: var(--r-lg); overflow: hidden; }
-    .sec-hdr { padding: 14px 18px; border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between; }
-    .sec-hdr-title { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; }
-    .sec-body { padding: 16px 18px; }
+    .sec-hdr { padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between; }
+    .sec-hdr-title { font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+    .sec-body { padding: 14px 16px; }
     .system-badge { background: rgba(16,185,129,.1); border: 1px solid rgba(16,185,129,.2); border-radius: var(--r-full); padding: 2px 7px; font-size: 9px; font-weight: 700; color: var(--accent-green); }
-
     .field { display: flex; flex-direction: column; gap: 5px; }
     .field label { font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .4px; }
     .input-row { display: flex; gap: 8px; }
     .input-row input { flex: 1; }
     textarea { min-height: 80px; resize: vertical; }
+
+    /* Btn loader */
+    .btn-loading { position: relative; pointer-events: none; opacity: .75; }
+    .btn-loading::after {
+      content: ''; position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      width: 10px; height: 10px; border: 2px solid currentColor; border-top-color: transparent;
+      border-radius: 50%; animation: spin .6s linear infinite;
+    }
+    @keyframes spin { to { transform: translateY(-50%) rotate(360deg); } }
 
     /* Fotos */
     .photo-section { display: flex; flex-direction: column; gap: 16px; }
@@ -101,48 +117,61 @@
     .photo-strip { display: flex; flex-wrap: wrap; gap: 8px; }
     .photo-card { position: relative; width: 100px; height: 100px; border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--border-default); }
     .photo-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .photo-del {
-      position: absolute; top: 4px; right: 4px; width: 22px; height: 22px;
-      background: rgba(0,0,0,.65); border: none; border-radius: 50%;
-      color: #fff; font-size: 11px; cursor: pointer; opacity: 0;
-      display: flex; align-items: center; justify-content: center; transition: opacity .15s;
-    }
-    .photo-card:hover .photo-del { opacity: 1; }
+    .photo-overlay { position: absolute; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .15s; }
+    .photo-card:hover .photo-overlay { opacity: 1; }
+    .photo-del { background: none; border: none; color: #fff; font-size: 20px; cursor: pointer; }
     .photo-add {
       width: 100px; height: 100px; border-radius: var(--r-md);
       border: 2px dashed var(--border-default); display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 5px; cursor: pointer;
-      background: var(--depth-4); transition: .15s;
+      align-items: center; justify-content: center; gap: 5px; cursor: pointer; background: var(--depth-4); transition: .15s;
     }
     .photo-add:hover { border-color: var(--accent-blue); background: rgba(59,130,246,.05); }
     .photo-add input[type=file] { display: none; }
-    .photo-add-icon { font-size: 22px; }
+    .photo-add-icon  { font-size: 20px; }
     .photo-add-label { font-size: 10px; font-weight: 700; color: var(--text-muted); }
+    .photo-uploading { opacity: .5; pointer-events: none; }
 
     .bin-photo-wrap { position: relative; display: inline-block; }
     .bin-photo-wrap img { width: 120px; height: 120px; object-fit: cover; border-radius: var(--r-md); border: 1px solid var(--border-default); display: block; }
     .bin-photo-date { font-size: 10px; color: var(--text-muted); margin-top: 4px; }
 
-    /* Embalagens sugeridas */
+    /* Embalagens */
     .emb-sugg { display: flex; flex-direction: column; gap: 6px; }
-    .emb-sugg-item {
-      display: flex; align-items: center; gap: 10px; padding: 10px 12px;
-      background: var(--depth-4); border-radius: var(--r-md); border: 1px solid var(--border-subtle);
-    }
+    .emb-sugg-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--depth-4); border-radius: var(--r-md); border: 1px solid var(--border-subtle); }
     .emb-sugg-name { font-size: 13px; font-weight: 700; }
-    .emb-sugg-dims { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--text-muted); }
     .emb-sugg-stock { font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700; }
     .emb-sugg-stock.ok   { color: var(--accent-green); }
     .emb-sugg-stock.warn { color: var(--accent-yellow); }
     .emb-sugg-stock.low  { color: var(--accent-red); }
     .emb-empty { font-size: 13px; color: var(--text-muted); line-height: 1.6; }
+
+    /* Modal */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 999; display: none; align-items: center; justify-content: center; }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { background: var(--depth-2); border: 1px solid var(--border-default); border-radius: var(--r-lg); padding: 20px; width: 340px; max-width: 90vw; }
+    .modal-title { font-size: 14px; font-weight: 700; margin-bottom: 14px; }
+    .modal-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+
+    /* Marcas */
+    .marca-card { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; background: var(--depth-3); border: 1px solid var(--border-default); border-radius: var(--r-md); transition: background var(--transition-fast); }
+    .marca-card:hover { background: var(--depth-4); }
+    .marca-card-top { display: flex; align-items: center; gap: 8px; }
+    .marca-thumb { width: 36px; height: 36px; border-radius: var(--r-sm); object-fit: cover; background: var(--depth-5); flex-shrink: 0; border: 1px solid var(--border-subtle); }
+    .marca-info { flex: 1; min-width: 0; }
+    .marca-name { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .marca-sku  { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--accent-blue); font-weight: 700; margin-top: 1px; }
+    .marca-controls { display: flex; gap: 5px; align-items: center; }
+    .marca-sel { flex: 1; min-width: 0; background: var(--depth-4); border: 1px solid var(--border-default); border-radius: var(--r-md); padding: 5px 7px; color: var(--text-primary); font-family: var(--font-body); font-size: 11px; outline: none; }
+    .marca-sel:focus { border-color: var(--accent-blue); }
+    .marca-nova-input { flex: 1; min-width: 0; background: var(--depth-4); border: 1px solid var(--border-default); border-radius: var(--r-md); padding: 5px 7px; color: var(--text-primary); font-family: var(--font-body); font-size: 11px; outline: none; display: none; }
+    .marca-nova-input:focus { border-color: var(--accent-green); }
   </style>
+  <script src="/auth-guard.js"></script>
 </head>
 <body>
 
 <div class="erp-layout">
   <div id="sidebar-placeholder"></div>
-
   <main class="erp-main" style="overflow:hidden;display:flex;flex-direction:column;">
 
     <div class="page-header" style="flex-shrink:0;padding-bottom:12px;">
@@ -154,37 +183,98 @@
 
     <div class="admin-layout">
 
-      <!-- BUSCA -->
+      <!-- COLUNA ESQUERDA -->
       <div class="admin-search-col">
-        <div class="admin-search-head">
-          <input type="text" id="searchInput" placeholder="SKU, EAN ou nome…"
-            style="width:100%;background:var(--depth-4);border:1px solid var(--border-default);border-radius:var(--r-md);padding:9px 12px;color:var(--text-primary);font-family:var(--font-body);font-size:13px;outline:none;"
-            autocomplete="off" />
-          <div class="search-hint" id="searchHint">Digite ao menos 3 letras</div>
+        <div class="left-tab-nav">
+          <button class="left-tab-btn active" data-ltab="produtos" onclick="switchLeftTab('produtos')">Produtos</button>
+          <button class="left-tab-btn" data-ltab="marcas" onclick="switchLeftTab('marcas')">
+            Marcas
+            <span id="badgeSemMarca" style="display:none;background:var(--accent-yellow);color:#000;border-radius:999px;font-size:9px;font-weight:700;padding:1px 5px;margin-left:4px;"></span>
+          </button>
         </div>
-        <div class="results-list" id="resultsList">
-          <div style="padding:20px;text-align:center;font-size:13px;color:var(--text-muted);">
-            Busque um produto acima
+
+        <!-- Tab Produtos -->
+        <div id="ltab-produtos" style="display:flex;flex-direction:column;flex:1;overflow:hidden;">
+          <div class="admin-search-head">
+            <div class="search-row">
+              <input type="text" id="searchInput" placeholder="SKU, EAN ou nome…"
+                style="flex:1;background:var(--depth-4);border:1px solid var(--border-default);border-radius:var(--r-md);padding:8px 10px;color:var(--text-primary);font-family:var(--font-body);font-size:13px;outline:none;"
+                autocomplete="off" />
+              <button class="btn-clear-search" id="btnClearSearch" onclick="clearSearch()">×</button>
+            </div>
+            <div class="search-hint" id="searchHint">Digite ao menos 3 letras</div>
+            <div class="search-filters">
+              <span class="filter-chip" id="chip-sem-foto" onclick="toggleFilter('sem-foto')">Sem foto</span>
+              <span class="filter-chip warn" id="chip-sem-marca" onclick="toggleFilter('sem-marca')">Sem marca</span>
+            </div>
+          </div>
+          <div class="results-list" id="resultsList">
+            <div style="padding:20px;text-align:center;font-size:13px;color:var(--text-muted);">Busque um produto acima</div>
+          </div>
+          <div class="results-nav" id="resultsNav" style="display:none;">
+            <span id="navInfo" style="font-size:11px;color:var(--text-muted);font-family:'Space Mono',monospace;flex:1;"></span>
+            <button class="btn btn-sm" id="btnNavPrev" onclick="navProduto(-1)" style="font-size:12px;">←</button>
+            <button class="btn btn-sm" id="btnNavNext" onclick="navProduto(1)"  style="font-size:12px;">→</button>
+          </div>
+        </div>
+
+        <!-- Tab Marcas -->
+        <div id="ltab-marcas" style="display:none;flex-direction:column;flex:1;overflow:hidden;">
+          <div style="padding:10px 12px;border-bottom:1px solid var(--border-subtle);flex-shrink:0;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+              <span id="marcasCounter" style="display:none;font-family:'Space Mono',monospace;font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(245,200,66,.12);color:var(--accent-yellow);border:1px solid rgba(245,200,66,.2);"></span>
+              <button class="btn btn-sm" style="font-size:11px;margin-left:auto;" onclick="marcasAdmin.reload()">↺</button>
+            </div>
+            <input id="marcasSearch" type="search" placeholder="Filtrar nome ou SKU…" autocomplete="off"
+              style="width:100%;background:var(--depth-4);border:1px solid var(--border-default);border-radius:var(--r-md);padding:7px 10px;color:var(--text-primary);font-family:var(--font-body);font-size:12px;outline:none;box-sizing:border-box;"
+              oninput="marcasAdmin.filtrar(this.value)" />
+          </div>
+          <div id="marcasListWrap" style="flex:1;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:5px;">
+            <div id="marcasLoading" style="padding:30px 10px;text-align:center;font-size:13px;color:var(--text-muted);">Carregando…</div>
+            <div id="marcasEmpty" style="display:none;padding:30px 10px;text-align:center;font-size:13px;color:var(--text-muted);">✓ Todos têm marca válida.</div>
+            <div id="marcasList"></div>
+          </div>
+          <div id="marcasPag" style="display:none;justify-content:center;align-items:center;gap:6px;padding:8px 10px;border-top:1px solid var(--border-subtle);flex-shrink:0;">
+            <button class="btn btn-sm" id="marcasPrev" style="font-size:11px;">←</button>
+            <span id="marcasPagInfo" style="font-size:11px;color:var(--text-muted);font-family:'Space Mono',monospace;"></span>
+            <button class="btn btn-sm" id="marcasNext" style="font-size:11px;">→</button>
           </div>
         </div>
       </div>
 
-      <!-- PAINEL -->
+      <!-- PAINEL DIREITO -->
       <div class="admin-panel-col">
         <div class="no-sel" id="noSel">
           <div class="no-sel-icon">🖼️</div>
           <h3>Selecione um produto</h3>
-          <p>Busque pelo SKU, EAN ou nome e selecione para editar fotos, localização e informações operacionais.</p>
+          <p>Busque pelo SKU, EAN ou nome na coluna ao lado.</p>
         </div>
         <div id="prodPanel" style="display:none;"></div>
       </div>
-
     </div>
   </main>
 </div>
 
-<div class="toast" id="toast"></div>
+<!-- Modal marca -->
+<div class="modal-backdrop" id="modalMarca">
+  <div class="modal-box">
+    <div class="modal-title">Editar marca</div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <select id="modalMarcaSel" style="width:100%;background:var(--depth-4);border:1px solid var(--border-default);border-radius:var(--r-md);padding:8px 10px;color:var(--text-primary);font-family:var(--font-body);font-size:13px;outline:none;">
+        <option value="">— Selecionar —</option>
+        <option value="__nova__">+ Nova marca…</option>
+      </select>
+      <input id="modalMarcaNova" type="text" placeholder="Nome da nova marca" autocomplete="off"
+        style="display:none;background:var(--depth-4);border:1px solid var(--border-default);border-radius:var(--r-md);padding:8px 10px;color:var(--text-primary);font-family:var(--font-body);font-size:13px;outline:none;width:100%;box-sizing:border-box;" />
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary btn-sm" onclick="fecharModalMarca()">Cancelar</button>
+      <button class="btn btn-primary btn-sm" id="btnSalvarMarcaModal" onclick="salvarMarcaModal()">Salvar</button>
+    </div>
+  </div>
+</div>
 
+<div class="toast" id="toast"></div>
 <script src="/menu.js"></script>
 <script>
 'use strict';
@@ -207,44 +297,103 @@ let _tt=null;
 function toast(msg,type='info'){
   const el=document.getElementById('toast');
   el.textContent=msg;el.className=`toast show ${type}`;
-  clearTimeout(_tt);_tt=setTimeout(()=>el.classList.remove('show'),2600);
+  clearTimeout(_tt);_tt=setTimeout(()=>el.classList.remove('show'),2800);
 }
 
-let currentSku=null, currentProduct=null, searchTimer=null, embalagens=[];
+let currentSku=null,currentProduct=null,searchTimer=null,embalagens=[];
+let _searchResults=[],_currentIdx=-1,_activeFilter=null;
+let _marcasListGlobal=[];
 
-async function loadEmbalagens(){
-  try{const d=await api('/embalagens/list');if(d)embalagens=d.items||[];}catch{}
-}
+async function loadEmbalagens(){try{const d=await api('/embalagens/list');if(d)embalagens=d.items||[];}catch{}}
 
+// ── Busca ──────────────────────────────────────────────────────────────────
 const searchInput=document.getElementById('searchInput');
 searchInput.addEventListener('input',()=>{
   clearTimeout(searchTimer);
   const q=searchInput.value.trim();
-  if(q.length<3){document.getElementById('searchHint').textContent='Digite ao menos 3 letras';return;}
+  document.getElementById('btnClearSearch').style.display=q?'block':'none';
+  if(q.length<2){
+    if(_activeFilter){doFilter(_activeFilter);return;}
+    document.getElementById('searchHint').textContent='Digite ao menos 3 letras';
+    return;
+  }
   document.getElementById('searchHint').textContent='Buscando…';
   searchTimer=setTimeout(()=>doSearch(q),250);
 });
+
+function clearSearch(){
+  searchInput.value='';
+  document.getElementById('btnClearSearch').style.display='none';
+  document.getElementById('searchHint').textContent='Digite ao menos 3 letras';
+  document.getElementById('resultsList').innerHTML='<div style="padding:20px;text-align:center;font-size:13px;color:var(--text-muted);">Busque um produto acima</div>';
+  document.getElementById('resultsNav').style.display='none';
+  _searchResults=[];_currentIdx=-1;
+  if(_activeFilter){
+    document.getElementById('chip-'+_activeFilter).classList.remove('active');
+    _activeFilter=null;
+  }
+}
 
 async function doSearch(q){
   try{
     const d=await api(`/admin/products/search?q=${encodeURIComponent(q)}`);
     if(!d)return;
-    renderResults(d.items||[]);
+    _searchResults=d.items||[];
+    _currentIdx=_searchResults.findIndex(p=>p.sku===currentSku);
+    renderResults(_searchResults);
   }catch(e){document.getElementById('searchHint').textContent=`Erro: ${e.message}`;}
 }
 
-function renderResults(items){
+function toggleFilter(filter){
+  if(_activeFilter===filter){
+    _activeFilter=null;
+    document.getElementById('chip-'+filter).classList.remove('active');
+    clearSearch();
+    return;
+  }
+  _activeFilter=filter;
+  document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+  document.getElementById('chip-'+filter).classList.add('active');
+  searchInput.value='';
+  document.getElementById('btnClearSearch').style.display='none';
+  doFilter(filter);
+}
+
+async function doFilter(filter){
+  document.getElementById('searchHint').textContent='Carregando…';
+  document.getElementById('resultsList').innerHTML='<div style="padding:20px;text-align:center;font-size:13px;color:var(--text-muted);">Carregando…</div>';
+  try{
+    let items=[];
+    if(filter==='sem-foto'){
+      const d=await api('/products/all?limit=500');
+      if(d)items=(d.items||[]).filter(p=>!(p.override?.stockPhotos?.length>0));
+    }else if(filter==='sem-marca'){
+      const d=await api('/products/sem-marca?limit=500');
+      if(d)items=(d.items||[]).map(p=>({...p,override:{}}));
+    }
+    _searchResults=items;
+    _currentIdx=items.findIndex(p=>p.sku===currentSku);
+    renderResults(items,`${items.length} produto(s) ${filter==='sem-foto'?'sem foto':'sem marca'}`);
+  }catch(e){document.getElementById('searchHint').textContent=`Erro: ${e.message}`;}
+}
+
+function renderResults(items,hintOverride){
   const list=document.getElementById('resultsList');
   const hint=document.getElementById('searchHint');
-  hint.textContent=`${items.length} resultado(s)`;
+  hint.textContent=hintOverride||`${items.length} resultado(s)`;
   list.innerHTML='';
-  if(!items.length){list.innerHTML='<div style="padding:16px;text-align:center;font-size:13px;color:var(--text-muted);">Nenhum resultado</div>';return;}
+  if(!items.length){
+    list.innerHTML='<div style="padding:16px;text-align:center;font-size:13px;color:var(--text-muted);">Nenhum resultado</div>';
+    document.getElementById('resultsNav').style.display='none';
+    return;
+  }
   for(const p of items){
-    const hasStock=(p.override?.stockPhotos?.length>0);
+    const hasStock=p.override?.stockPhotos?.length>0;
     const hasBin=!!p.override?.binPhoto;
     const imgSrc=p.displayImage||'/assets/placeholder.png';
     const div=document.createElement('div');
     div.className=`result-item${p.sku===currentSku?' active':''}`;
+    div.dataset.sku=p.sku;
     div.innerHTML=`
       <img class="ri-img" src="${esc(imgSrc)}" onerror="this.src='/assets/placeholder.png'" alt="">
       <div class="ri-info">
@@ -253,25 +402,57 @@ function renderResults(items){
         <div class="ri-status">
           <span class="dot-photo ${hasStock?'has':''}" title="Foto produto"></span>
           <span class="dot-photo ${hasBin?'has':''}" title="Foto prateleira"></span>
-          <span style="font-size:10px;color:var(--text-muted);margin-left:4px;">${hasStock?'📷':''} ${hasBin?'📍':''}</span>
         </div>
       </div>`;
     div.addEventListener('click',()=>selectProduct(p.sku));
     list.appendChild(div);
   }
+  if(items.length>1){
+    document.getElementById('resultsNav').style.display='flex';
+    _updateNavInfo();
+  }else{
+    document.getElementById('resultsNav').style.display='none';
+  }
 }
 
+function _updateNavInfo(){
+  if(!_searchResults.length){document.getElementById('resultsNav').style.display='none';return;}
+  document.getElementById('navInfo').textContent=_currentIdx>=0?`${_currentIdx+1} / ${_searchResults.length}`:`— / ${_searchResults.length}`;
+  document.getElementById('btnNavPrev').disabled=_currentIdx<=0;
+  document.getElementById('btnNavNext').disabled=_currentIdx>=_searchResults.length-1||_currentIdx<0;
+}
+
+function navProduto(dir){
+  const next=_currentIdx+dir;
+  if(next<0||next>=_searchResults.length)return;
+  selectProduct(_searchResults[next].sku);
+}
+
+// ── Selecionar produto ─────────────────────────────────────────────────────
 async function selectProduct(sku){
   currentSku=sku;
-  document.querySelectorAll('.result-item').forEach(el=>el.classList.toggle('active',el.querySelector('.ri-sku')?.textContent===sku));
+  _currentIdx=_searchResults.findIndex(p=>p.sku===sku);
+  _updateNavInfo();
+  document.querySelectorAll('.result-item').forEach(el=>el.classList.toggle('active',el.dataset.sku===sku));
+  document.getElementById('noSel').style.display='none';
+  const panel=document.getElementById('prodPanel');
+  panel.style.display='block';
+  panel.innerHTML=`<div class="panel-loading">
+    <div class="skeleton" style="height:130px;border-radius:var(--r-lg);"></div>
+    <div class="skeleton" style="height:90px;border-radius:var(--r-lg);"></div>
+    <div class="skeleton" style="height:200px;border-radius:var(--r-lg);"></div>
+  </div>`;
   try{
     const d=await api(`/admin/products/${encodeURIComponent(sku)}`);
     if(!d)return;
     currentProduct=d.item;
     renderPanel(d.item);
-  }catch(e){toast(`Erro: ${e.message}`,'err');}
+  }catch(e){
+    panel.innerHTML=`<div style="padding:20px;color:var(--accent-red);font-size:13px;">Erro: ${esc(e.message)}</div>`;
+  }
 }
 
+// ── Render painel ──────────────────────────────────────────────────────────
 function renderPanel(p){
   document.getElementById('noSel').style.display='none';
   const panel=document.getElementById('prodPanel');
@@ -283,9 +464,10 @@ function renderPanel(p){
   const boxPhotos=Array.isArray(ov.boxPhotos)?ov.boxPhotos:[];
   const binPhoto=ov.binPhoto||null;
   const binDate=ov.updatedAtMs?new Date(ov.updatedAtMs).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):null;
-  const w=p.width||null, h=p.height||null, d2=p.depth||null;
-  const wt=p.weight||null, wb=p.weightBruto||null;
-  const loc=p.bin||null, stock=p.estoque??p.stock??null;
+  const w=p.width||null,h=p.height||null,d2=p.depth||null;
+  const wt=p.weight||null,wb=p.weightBruto||null;
+  const stock=p.estoque??p.stock??null;
+  const marca=p.marca||'';
 
   const embSugg=embalagens.filter(emb=>{
     if(!w||!h)return false;
@@ -303,17 +485,20 @@ function renderPanel(p){
         ${p.ean?`<span class="ptag">EAN: ${esc(p.ean)}</span>`:''}
         ${p.eanBox?`<span class="ptag">EAN cx: ${esc(p.eanBox)}</span>`:''}
         ${customBin?`<span class="ptag ptag-warn">📍 ${esc(customBin)}</span>`:''}
-        ${stock!==null?`<span class="ptag ptag-blue">⬡ Estoque: ${stock}</span>`:''}
+        ${stock!==null?`<span class="ptag ptag-blue">⬡ ${stock}</span>`:''}
+        <span class="ptag ptag-marca" id="tagMarca" onclick="abrirModalMarca()" title="Clique para editar">
+          🏷️ ${marca?esc(marca):'<span style="opacity:.55;font-style:italic;">sem marca</span>'}
+        </span>
       </div>
       <div class="bling-section">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
           <span class="bling-badge">Dados do Bling</span>
           <span class="bling-readonly-label">somente leitura — reimporte o CSV para atualizar</span>
         </div>
         <div class="bling-grid">
           ${bf('Peso líq.',wt?`${wt} kg`:null)} ${bf('Peso bruto',wb?`${wb} kg`:null)}
           ${bf('Largura',w?`${w} cm`:null)} ${bf('Altura',h?`${h} cm`:null)}
-          ${bf('Profund.',d2?`${d2} cm`:null)} ${bf('Local Bling',loc)}
+          ${bf('Profund.',d2?`${d2} cm`:null)} ${bf('Local Bling',p.bin||null)}
           ${bf('Estoque',stock!==null?String(stock):null)} ${bf('Itens/cx',p.itensPorCaixa?String(p.itensPorCaixa):null)}
         </div>
       </div>
@@ -326,14 +511,14 @@ function renderPanel(p){
           <label>Nome do local (prateleira, rua, caixa…)</label>
           <div class="input-row">
             <input type="text" id="inputBin" value="${esc(customBin)}" placeholder="Ex: Rua A — Prateleira 2 — Caixa 3" />
-            <button class="btn btn-primary btn-sm" onclick="saveBin()">Salvar</button>
+            <button class="btn btn-primary btn-sm" id="btnSaveBin" onclick="saveBin()">Salvar</button>
           </div>
         </div>
         <div>
           <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;">Foto da Prateleira</div>
           <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;">
-            ${binPhoto?`<div><div class="bin-photo-wrap"><img src="${esc(binPhoto)}" onerror="this.src='/assets/placeholder.png'" alt=""><button class="photo-del" style="opacity:1;position:absolute;top:4px;right:4px;" onclick="deletePhoto('bin',null)">✕</button></div>${binDate?`<div class="bin-photo-date">📅 ${esc(binDate)}</div>`:''}</div>`:`<div style="font-size:12px;color:var(--text-muted);align-self:center;">Sem foto de localização</div>`}
-            <label class="photo-add" style="width:110px;height:${binPhoto?'80':'110'}px;">
+            ${binPhoto?`<div><div class="bin-photo-wrap"><img src="${esc(binPhoto)}" onerror="this.src='/assets/placeholder.png'" alt=""><div class="photo-overlay" style="border-radius:var(--r-md);"><button class="photo-del" onclick="deletePhoto('bin',null)">✕</button></div></div>${binDate?`<div class="bin-photo-date">📅 ${esc(binDate)}</div>`:''}</div>`:`<div style="font-size:12px;color:var(--text-muted);align-self:center;">Sem foto</div>`}
+            <label class="photo-add" style="width:100px;height:${binPhoto?'80':'100'}px;">
               <input type="file" accept="image/*" onchange="uploadPhoto('bin',this)" />
               <span class="photo-add-icon">📸</span>
               <span class="photo-add-label">${binPhoto?'Atualizar':'Tirar foto'}</span>
@@ -349,14 +534,14 @@ function renderPanel(p){
         <span style="font-size:11px;color:var(--text-muted);">${stockPhotos.length}/10</span>
       </div>
       <div class="sec-body photo-section">
-        <div class="photo-group">
+        <div>
           <div class="photo-group-label">📦 Produto (sem embalagem)</div>
           <div class="photo-strip" id="stripStock">
             ${stockPhotos.map((url,i)=>pc(url,'stock',i)).join('')}
             ${stockPhotos.length<10?pAdd('stock'):''}
           </div>
         </div>
-        <div class="photo-group">
+        <div>
           <div class="photo-group-label">🎁 Produto embalado</div>
           <div class="photo-strip" id="stripBox">
             ${boxPhotos.map((url,i)=>pc(url,'box',i)).join('')}
@@ -373,7 +558,7 @@ function renderPanel(p){
           <label>Notas para o separador (aparece no pedido)</label>
           <textarea id="inputNotes" placeholder="Ex: Produto frágil — embalar com bolha.">${esc(notes)}</textarea>
         </div>
-        <button class="btn btn-primary btn-sm" onclick="saveNotes()">Salvar notas</button>
+        <button class="btn btn-primary btn-sm" id="btnSaveNotes" onclick="saveNotes()" style="align-self:flex-start;">Salvar notas</button>
       </div>
     </div>
 
@@ -392,67 +577,347 @@ function renderPanel(p){
     </div>
   </div>`;
 
-  panel.querySelectorAll('.photo-add-input').forEach(input=>{
-    input.addEventListener('change',function(){uploadPhoto(this.dataset.kind,this);});
+  panel.querySelectorAll('.photo-add-input').forEach(inp=>{
+    inp.addEventListener('change',function(){uploadPhoto(this.dataset.kind,this);});
   });
+
+  _popularSelectMarca();
 }
 
 function bf(label,val){return `<div class="bling-field"><div class="bling-label">${esc(label)}</div><div class="bling-val${val?'':' empty'}">${val?esc(val):'—'}</div></div>`;}
-function pc(url,kind,idx){return `<div class="photo-card"><img src="${esc(url)}" onerror="this.src='/assets/placeholder.png'" alt=""><button class="photo-del" onclick="deletePhoto('${esc(kind)}',${idx})">✕</button></div>`;}
+function pc(url,kind,idx){return `<div class="photo-card"><img src="${esc(url)}" onerror="this.src='/assets/placeholder.png'" alt=""><div class="photo-overlay"><button class="photo-del" onclick="deletePhoto('${esc(kind)}',${idx})">✕</button></div></div>`;}
 function pAdd(kind){return `<label class="photo-add"><input type="file" accept="image/*" class="photo-add-input" data-kind="${esc(kind)}" /><span class="photo-add-icon">📷</span><span class="photo-add-label">Adicionar</span></label>`;}
 
+// ── Salvar localização ─────────────────────────────────────────────────────
 async function saveBin(){
   if(!currentSku)return;
-  const customBinName=document.getElementById('inputBin').value;
-  try{await api(`/admin/products/${encodeURIComponent(currentSku)}`,{method:'PATCH',body:JSON.stringify({customBinName})});toast('Localização salva ✓','ok');await reloadProduct();}
-  catch(e){toast(`Erro: ${e.message}`,'err');}
+  const btn=document.getElementById('btnSaveBin');
+  btn.classList.add('btn-loading');btn.disabled=true;
+  try{
+    await api(`/admin/products/${encodeURIComponent(currentSku)}`,{method:'PATCH',body:JSON.stringify({customBinName:document.getElementById('inputBin').value})});
+    toast('Localização salva ✓','ok');
+    await reloadProduct();
+  }catch(e){toast(`Erro: ${e.message}`,'err');}
+  finally{btn.classList.remove('btn-loading');btn.disabled=false;}
 }
 
+// ── Salvar notas ───────────────────────────────────────────────────────────
 async function saveNotes(){
   if(!currentSku)return;
-  const notes=document.getElementById('inputNotes').value;
-  try{await api(`/admin/products/${encodeURIComponent(currentSku)}`,{method:'PATCH',body:JSON.stringify({notes})});toast('Notas salvas ✓','ok');}
-  catch(e){toast(`Erro: ${e.message}`,'err');}
+  const btn=document.getElementById('btnSaveNotes');
+  btn.classList.add('btn-loading');btn.disabled=true;
+  try{
+    await api(`/admin/products/${encodeURIComponent(currentSku)}`,{method:'PATCH',body:JSON.stringify({notes:document.getElementById('inputNotes').value})});
+    toast('Notas salvas ✓','ok');
+  }catch(e){toast(`Erro: ${e.message}`,'err');}
+  finally{btn.classList.remove('btn-loading');btn.disabled=false;}
 }
 
+// ── Upload foto ────────────────────────────────────────────────────────────
 async function uploadPhoto(kind,input){
   if(!currentSku||!input.files?.length)return;
+  const label=input.closest('label');
+  if(label)label.classList.add('photo-uploading');
   const formData=new FormData();
   formData.append('file',input.files[0]);
   formData.append('kind',kind);
   toast('Enviando foto…','info');
   try{
-    const res=await fetch(`/admin/products/${encodeURIComponent(currentSku)}/upload`,{method:'POST',headers:{'authorization':`Bearer ${localStorage.getItem('expedicao_token')||''}`},body:formData});
-    if(!res.ok)throw new Error(`HTTP ${res.status}`);
-    toast('Foto salva ✓','ok');input.value='';await reloadProduct();
+    const res=await fetch(`/admin/save-photo-cloudinary/${encodeURIComponent(currentSku)}`,{
+      method:'POST',headers:{'authorization':`Bearer ${localStorage.getItem('expedicao_token')||''}`},body:formData
+    });
+    if(!res.ok){const e=await res.json().catch(()=>({}));throw new Error(e.error||`HTTP ${res.status}`);}
+    const data=await res.json();
+    if(data.ok){toast('Foto salva ✓','ok');input.value='';await reloadProduct();}
+    else throw new Error(data.error||'Falha ao salvar');
   }catch(e){toast(`Erro no upload: ${e.message}`,'err');}
+  finally{if(label)label.classList.remove('photo-uploading');}
 }
 
+// ── Deletar foto ───────────────────────────────────────────────────────────
 async function deletePhoto(kind,idx){
   if(!currentSku||!currentProduct)return;
   if(!confirm('Remover esta foto?'))return;
   const ov=currentProduct.override||{};
   let patch={};
-  if(kind==='bin'){patch.binPhoto='';}
+  if(kind==='bin')patch.binPhoto='';
   else if(kind==='stock'){const arr=[...(ov.stockPhotos||[])];arr.splice(idx,1);patch.stockPhotos=arr;}
   else if(kind==='box'){const arr=[...(ov.boxPhotos||[])];arr.splice(idx,1);patch.boxPhotos=arr;}
-  try{await api(`/admin/products/${encodeURIComponent(currentSku)}`,{method:'PATCH',body:JSON.stringify(patch)});toast('Foto removida','info');await reloadProduct();}
-  catch(e){toast(`Erro: ${e.message}`,'err');}
+  try{
+    await api(`/admin/products/${encodeURIComponent(currentSku)}`,{method:'PATCH',body:JSON.stringify(patch)});
+    toast('Foto removida','info');await reloadProduct();
+  }catch(e){toast(`Erro: ${e.message}`,'err');}
 }
 
+// ── Reload produto ─────────────────────────────────────────────────────────
 async function reloadProduct(){
   if(!currentSku)return;
   try{
     const d=await api(`/admin/products/${encodeURIComponent(currentSku)}`);
-    if(!d)return;
-    currentProduct=d.item;renderPanel(d.item);
-    document.querySelectorAll('.result-item').forEach(el=>el.classList.toggle('active',el.querySelector('.ri-sku')?.textContent===currentSku));
-  }catch{}
+    if(!d||!d.item)return;
+    const item=d.item,ov=item.override||{};
+    const fix=url=>(url&&!url.startsWith('http'))?`/uploads/${url}`:url;
+    item.image=fix(item.image);
+    if(ov.binPhoto)ov.binPhoto=fix(ov.binPhoto);
+    if(Array.isArray(ov.stockPhotos))ov.stockPhotos=ov.stockPhotos.map(fix);
+    if(Array.isArray(ov.boxPhotos))ov.boxPhotos=ov.boxPhotos.map(fix);
+    currentProduct=item;
+    renderPanel(item);
+    document.querySelectorAll('.result-item').forEach(el=>el.classList.toggle('active',el.dataset.sku===currentSku));
+  }catch(e){console.error('Erro ao recarregar:',e);}
 }
 
-window.saveBin=saveBin;window.saveNotes=saveNotes;window.uploadPhoto=uploadPhoto;window.deletePhoto=deletePhoto;
+// ── Modal de marca ─────────────────────────────────────────────────────────
+async function _popularSelectMarca(){
+  try{
+    const d=await api('/products/marcas-list');
+    if(d){_marcasListGlobal=d.items||[];}
+  }catch{}
+  const sel=document.getElementById('modalMarcaSel');
+  const opts=_marcasListGlobal.map(m=>`<option value="${esc(m.marca)}">${esc(m.marca)}</option>`).join('');
+  sel.innerHTML=`<option value="">— Selecionar —</option><option value="__nova__">+ Nova marca…</option><optgroup label="Cadastradas">${opts}</optgroup>`;
+  if(currentProduct?.marca){
+    const found=[...sel.options].find(o=>o.value===currentProduct.marca);
+    if(found)sel.value=currentProduct.marca;
+  }
+  sel.onchange=()=>{
+    const nova=document.getElementById('modalMarcaNova');
+    nova.style.display=sel.value==='__nova__'?'block':'none';
+    if(sel.value!=='__nova__')nova.value='';
+  };
+}
+
+function abrirModalMarca(){document.getElementById('modalMarca').classList.add('open');}
+function fecharModalMarca(){
+  document.getElementById('modalMarca').classList.remove('open');
+  document.getElementById('modalMarcaNova').style.display='none';
+}
+document.getElementById('modalMarca').addEventListener('click',function(e){if(e.target===this)fecharModalMarca();});
+
+async function salvarMarcaModal(){
+  if(!currentSku)return;
+  const sel=document.getElementById('modalMarcaSel');
+  const nova=document.getElementById('modalMarcaNova');
+  const marca=sel.value==='__nova__'?(nova.value||'').trim():sel.value.trim();
+  if(!marca){toast('Selecione ou digite uma marca','err');return;}
+  const btn=document.getElementById('btnSalvarMarcaModal');
+  btn.classList.add('btn-loading');btn.disabled=true;
+  try{
+    await api(`/products/${encodeURIComponent(currentSku)}/marca`,{method:'PATCH',body:JSON.stringify({marca})});
+    toast(`Marca → "${marca}" ✓`,'ok');
+    fecharModalMarca();
+    if(currentProduct)currentProduct.marca=marca;
+    await reloadProduct();
+  }catch(e){toast(`Erro: ${e.message}`,'err');}
+  finally{btn.classList.remove('btn-loading');btn.disabled=false;}
+}
+
+// ── Aba esquerda ───────────────────────────────────────────────────────────
+function switchLeftTab(tab){
+  document.querySelectorAll('.left-tab-btn').forEach(btn=>btn.classList.toggle('active',btn.dataset.ltab===tab));
+  const isProd=tab==='produtos';
+  document.getElementById('ltab-produtos').style.display=isProd?'flex':'none';
+  document.getElementById('ltab-marcas').style.display=isProd?'none':'flex';
+  if(!isProd){
+    document.getElementById('prodPanel').style.display='none';
+    document.getElementById('noSel').style.display='flex';
+    document.getElementById('noSel').innerHTML=`
+      <div class="no-sel-icon" style="font-size:36px;opacity:.12;">🏷️</div>
+      <h3 style="font-size:15px;color:var(--text-secondary);">Normalização de marcas</h3>
+      <p>Produtos com marca vazia ou N/A aparecem na lista ao lado.<br>Selecione a marca e clique <strong>OK</strong>.</p>`;
+    marcasAdmin.init();
+  }else{
+    document.getElementById('noSel').innerHTML=`<div class="no-sel-icon">🖼️</div><h3>Selecione um produto</h3><p>Busque pelo SKU, EAN ou nome na coluna ao lado.</p>`;
+    if(currentSku&&currentProduct){
+      document.getElementById('noSel').style.display='none';
+      document.getElementById('prodPanel').style.display='block';
+    }
+  }
+}
+
+// ── Marcas ─────────────────────────────────────────────────────────────────
+const marcasAdmin=(()=>{
+  let _todos=[],_visiveis=[],_marcasList=[],_pagAtual=0,_filtro='',_carregou=false;
+  const POR_PAGINA=20;
+
+  async function init(){
+    if(_carregou)return;
+    await Promise.all([_carregarProdutos(),_carregarMarcas()]);
+    _carregou=true;
+  }
+
+  async function reload(){
+    _todos=[];_visiveis=[];_marcasList=[];_pagAtual=0;_filtro='';_carregou=false;
+    document.getElementById('marcasSearch').value='';
+    document.getElementById('marcasList').innerHTML='';
+    document.getElementById('marcasLoading').style.display='';
+    document.getElementById('marcasEmpty').style.display='none';
+    document.getElementById('marcasPag').style.display='none';
+    await init();
+  }
+
+  async function _carregarProdutos(){
+    try{
+      const d=await api('/products/sem-marca?limit=500&offset=0');
+      if(!d)return;
+      _todos=d.items||[];
+      _atualizarContador(_todos.length);
+      _aplicarFiltro();
+    }catch(e){toast('Erro ao carregar: '+e.message,'err');}
+    finally{document.getElementById('marcasLoading').style.display='none';}
+  }
+
+  async function _carregarMarcas(){
+    try{
+      const d=await api('/products/marcas-list');
+      if(d){_marcasList=d.items||[];_marcasListGlobal=_marcasList;}
+    }catch(e){console.error('[marcas]',e.message);}
+  }
+
+  function filtrar(v){_filtro=v.toLowerCase();_pagAtual=0;_aplicarFiltro();}
+
+  function _aplicarFiltro(){
+    let lista=_filtro
+      ?_todos.filter(p=>p.name.toLowerCase().includes(_filtro)||p.sku.toLowerCase().includes(_filtro))
+      :[..._todos];
+    lista.sort((a,b)=>(a.name||'').localeCompare(b.name||'','pt-BR'));
+    _visiveis=lista;
+    _renderizar();
+  }
+
+  function _renderizar(){
+    const list=document.getElementById('marcasList');
+    const empty=document.getElementById('marcasEmpty');
+    const pag=document.getElementById('marcasPag');
+    if(!_visiveis.length){list.innerHTML='';empty.style.display='';pag.style.display='none';return;}
+    empty.style.display='none';
+    const inicio=_pagAtual*POR_PAGINA;
+    list.innerHTML=_visiveis.slice(inicio,inicio+POR_PAGINA).map(p=>_cardHTML(p)).join('');
+    list.querySelectorAll('.btn-ok').forEach(btn=>btn.addEventListener('click',()=>salvar(btn.dataset.sku)));
+    list.querySelectorAll('.btn-del').forEach(btn=>btn.addEventListener('click',()=>deletar(btn.dataset.sku)));
+    list.querySelectorAll('.marca-sel').forEach(sel=>sel.addEventListener('change',()=>{
+      const nova=document.getElementById('mnova-'+sel.dataset.sku);
+      if(nova){nova.style.display=sel.value==='__nova__'?'':'none';if(sel.value!=='__nova__')nova.value='';}
+    }));
+    const totalPags=Math.ceil(_visiveis.length/POR_PAGINA);
+    if(totalPags>1){
+      pag.style.display='flex';
+      document.getElementById('marcasPagInfo').textContent=(_pagAtual+1)+' / '+totalPags+'  ('+_visiveis.length+')';
+      document.getElementById('marcasPrev').disabled=_pagAtual===0;
+      document.getElementById('marcasNext').disabled=_pagAtual>=totalPags-1;
+    }else{pag.style.display='none';}
+  }
+
+  function _cardHTML(p){
+    const img=p.displayImage||'/assets/placeholder.png';
+    const opts=_marcasList.map(m=>'<option value="'+esc(m.marca)+'">'+esc(m.marca)+'</option>').join('');
+    const d='data-sku="'+esc(p.sku)+'"';
+    return '<div class="marca-card" id="mc-'+esc(p.sku)+'">'
+      +'<div class="marca-card-top">'
+        +'<img class="marca-thumb" src="'+esc(img)+'" onerror="this.src=\'/assets/placeholder.png\';" alt="">'
+        +'<div class="marca-info">'
+          +'<div class="marca-name" title="'+esc(p.name)+'">'+esc(p.name)+'</div>'
+          +'<div class="marca-sku">'+esc(p.sku)+'</div>'
+        +'</div>'
+        +'<button class="btn-del" '+d+' title="Deletar" style="margin-left:auto;background:none;border:none;cursor:pointer;font-size:13px;color:var(--accent-red);opacity:.5;padding:2px 4px;">✕</button>'
+      +'</div>'
+      +'<div class="marca-controls">'
+        +'<select class="marca-sel" '+d+'>'
+          +'<option value="">— marca —</option>'
+          +'<option value="__nova__">+ Nova…</option>'
+          +'<optgroup label="Cadastradas">'+opts+'</optgroup>'
+        +'</select>'
+        +'<input class="marca-nova-input" id="mnova-'+esc(p.sku)+'" type="text" placeholder="Nova marca" autocomplete="off">'
+        +'<button class="btn btn-primary btn-sm btn-ok" '+d+' style="font-size:11px;padding:4px 8px;">OK</button>'
+      +'</div>'
+    +'</div>';
+  }
+
+  async function salvar(sku){
+    const sel=list_querySelector('.marca-sel[data-sku]',sku);
+    const nova=document.getElementById('mnova-'+sku);
+    const marca=sel?.value==='__nova__'?(nova?.value||'').trim():(sel?.value||'').trim();
+    if(!marca){toast('Selecione ou digite uma marca','err');return;}
+    const btn=list_querySelector('.btn-ok[data-sku]',sku);
+    if(btn){btn.disabled=true;btn.textContent='…';}
+    try{
+      await api('/products/'+encodeURIComponent(sku)+'/marca',{method:'PATCH',body:JSON.stringify({marca})});
+      toast('"'+marca+'" salva ✓','ok');
+      if(sel?.value==='__nova__'&&!_marcasList.find(m=>m.marca===marca))_marcasList.unshift({marca,count:1});
+      const card=document.getElementById('mc-'+sku);
+      if(card){
+        card.style.transition='opacity .2s';card.style.opacity='0';
+        setTimeout(()=>{
+          _todos=_todos.filter(p=>p.sku!==sku);
+          _visiveis=_visiveis.filter(p=>p.sku!==sku);
+          _atualizarContador(_todos.length);
+          const tp=Math.ceil(_visiveis.length/POR_PAGINA);
+          if(_pagAtual>=tp&&_pagAtual>0)_pagAtual--;
+          _renderizar();
+        },220);
+      }
+    }catch(e){
+      toast('Erro: '+e.message,'err');
+      if(btn){btn.disabled=false;btn.textContent='OK';}
+    }
+  }
+
+  async function deletar(sku){
+    if(!confirm('Deletar "'+sku+'" permanentemente?'))return;
+    try{
+      await api('/products/'+encodeURIComponent(sku),{method:'DELETE'});
+      toast(sku+' deletado','ok');
+      _todos=_todos.filter(p=>p.sku!==sku);
+      _visiveis=_visiveis.filter(p=>p.sku!==sku);
+      _atualizarContador(_todos.length);
+      const tp=Math.ceil(_visiveis.length/POR_PAGINA);
+      if(_pagAtual>=tp&&_pagAtual>0)_pagAtual--;
+      _renderizar();
+    }catch(e){toast('Erro ao deletar: '+e.message,'err');}
+  }
+
+  // Helper seguro para querySelector com SKU que pode ter caracteres especiais
+  function list_querySelector(baseSelector,sku){
+    const list=document.getElementById('marcasList');
+    if(!list)return null;
+    return [...list.querySelectorAll(baseSelector)].find(el=>el.dataset.sku===sku)||null;
+  }
+
+  function proximaPagina(){const t=Math.ceil(_visiveis.length/POR_PAGINA);if(_pagAtual<t-1){_pagAtual++;_renderizar();_scrollTopo();}}
+  function paginaAnterior(){if(_pagAtual>0){_pagAtual--;_renderizar();_scrollTopo();}}
+
+  function _atualizarContador(n){
+    const cnt=document.getElementById('marcasCounter');
+    const badge=document.getElementById('badgeSemMarca');
+    if(cnt){cnt.style.display=n>0?'':'none';cnt.textContent=n>0?n+' sem marca':'';}
+    if(badge){badge.style.display=n>0?'':'none';badge.textContent=n>0?String(n):'';}
+  }
+
+  function _scrollTopo(){document.getElementById('marcasListWrap')?.scrollTo({top:0,behavior:'smooth'});}
+
+  document.getElementById('marcasPrev').addEventListener('click',paginaAnterior);
+  document.getElementById('marcasNext').addEventListener('click',proximaPagina);
+
+  return{init,reload,filtrar,salvar,deletar,proximaPagina,paginaAnterior};
+})();
+
+window.marcasAdmin=marcasAdmin;
+window.switchLeftTab=switchLeftTab;
+window.saveBin=saveBin;window.saveNotes=saveNotes;
+window.uploadPhoto=uploadPhoto;window.deletePhoto=deletePhoto;
+window.abrirModalMarca=abrirModalMarca;window.fecharModalMarca=fecharModalMarca;window.salvarMarcaModal=salvarMarcaModal;
+window.navProduto=navProduto;window.clearSearch=clearSearch;window.toggleFilter=toggleFilter;
 
 loadEmbalagens();
+
+// Auto-seleciona produto via ?sku= na URL (link do catálogo)
+(()=>{
+  const sku = new URLSearchParams(window.location.search).get('sku');
+  if(sku){
+    switchLeftTab('produtos');
+    selectProduct(decodeURIComponent(sku));
+  }
+})();
 </script>
 </body>
 </html>

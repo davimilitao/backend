@@ -85,24 +85,52 @@
 
     .divider { height: 1px; background: var(--line); margin: 28px 0 20px; }
     .version { text-align: center; font-size: 11px; color: var(--muted); font-family: 'Space Mono', monospace; }
+    .invite-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      background: rgba(61,139,255,.08);
+      border: 1px solid rgba(61,139,255,.25);
+      border-radius: 10px;
+      font-size: 13px;
+      color: var(--blue);
+    }
+    .invite-box strong { display: block; margin-bottom: 4px; font-size: 14px; }
   </style>
 </head>
 <body>
   <div class="card">
     <div class="logo">EXPEDICAO<span>/PRO</span></div>
-    <div class="subtitle">Faça login para continuar</div>
+    <div class="subtitle" id="subtitle">Faça login para continuar</div>
 
-    <div class="field">
-      <label>Usuário</label>
-      <input type="text" id="username" placeholder="seu usuário" autocomplete="username" />
+    <!-- FORMULÁRIO DE LOGIN NORMAL -->
+    <div id="formLogin">
+      <div class="field">
+        <label>Usuário</label>
+        <input type="text" id="username" placeholder="seu usuário" autocomplete="username" />
+      </div>
+      <div class="field">
+        <label>Senha</label>
+        <input type="password" id="password" placeholder="••••••••" autocomplete="current-password" />
+      </div>
+      <button class="btn-login" id="btnLogin">Entrar</button>
     </div>
 
-    <div class="field">
-      <label>Senha</label>
-      <input type="password" id="password" placeholder="••••••••" autocomplete="current-password" />
+    <!-- FORMULÁRIO DE PRIMEIRO ACESSO (invite code) -->
+    <div id="formInvite" style="display:none;">
+      <div class="invite-box">
+        <strong>🎉 Primeiro acesso</strong>
+        Olá, <span id="inviteUsername"></span>! Defina sua senha para continuar.
+      </div>
+      <div class="field" style="margin-top:16px;">
+        <label>Nova senha</label>
+        <input type="password" id="newPassword" placeholder="mínimo 6 caracteres" autocomplete="new-password" />
+      </div>
+      <div class="field">
+        <label>Confirmar senha</label>
+        <input type="password" id="confirmPassword" placeholder="repita a senha" autocomplete="new-password" />
+      </div>
+      <button class="btn-login" id="btnInvite">Definir senha e entrar</button>
     </div>
-
-    <button class="btn-login" id="btnLogin">Entrar</button>
 
     <div class="error-msg" id="errorMsg">Usuário ou senha incorretos.</div>
 
@@ -111,46 +139,102 @@
   </div>
 
   <script>
-    const btn = document.getElementById('btnLogin');
-    const errEl = document.getElementById('errorMsg');
+  'use strict';
+  const errEl = document.getElementById('errorMsg');
 
-    async function doLogin() {
-      const username = document.getElementById('username').value.trim();
-      const password = document.getElementById('password').value;
-      if (!username || !password) return;
+  function showError(msg) {
+    errEl.textContent = msg;
+    errEl.classList.add('show');
+  }
+  function hideError() { errEl.classList.remove('show'); }
 
-      btn.disabled = true;
-      btn.textContent = 'Entrando…';
-      errEl.classList.remove('show');
+  function onLoginSuccess(data) {
+    localStorage.setItem('expedicao_token', data.token);
+    localStorage.setItem('expedicao_user', JSON.stringify({ username: data.username, role: data.role }));
+    const redirect = new URLSearchParams(window.location.search).get('next') || '/pedidos';
+    window.location.href = redirect;
+  }
 
-      try {
-        const res = await fetch('/auth/login', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ username, password })
-        });
-        const data = await res.json();
-
-        if (res.ok && data.token) {
-          localStorage.setItem('expedicao_token', data.token);
-          localStorage.setItem('expedicao_user', JSON.stringify({ username: data.username, role: data.role }));
-          window.location.href = '/pedidos';
-        } else {
-          errEl.textContent = data.error || 'Usuário ou senha incorretos.';
-          errEl.classList.add('show');
-          btn.disabled = false;
-          btn.textContent = 'Entrar';
-        }
-      } catch (e) {
-        errEl.textContent = 'Erro de conexão. Tente novamente.';
-        errEl.classList.add('show');
-        btn.disabled = false;
-        btn.textContent = 'Entrar';
+  // ── LOGIN NORMAL ─────────────────────────────────────────
+  const btn = document.getElementById('btnLogin');
+  async function doLogin() {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    if (!username || !password) return;
+    btn.disabled = true; btn.textContent = 'Entrando…'; hideError();
+    try {
+      const res  = await fetch('/auth/login', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+      if (res.ok && data.token) {
+        onLoginSuccess(data);
+      } else {
+        showError(data.error || 'Usuário ou senha incorretos.');
+        btn.disabled = false; btn.textContent = 'Entrar';
       }
+    } catch {
+      showError('Erro de conexão. Tente novamente.');
+      btn.disabled = false; btn.textContent = 'Entrar';
     }
+  }
+  btn.addEventListener('click', doLogin);
+  document.getElementById('formLogin').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
 
-    btn.addEventListener('click', doLogin);
-    document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+  // ── INVITE CODE ──────────────────────────────────────────
+  let _inviteCode = null;
+
+  async function checkInvite(code) {
+    try {
+      const res  = await fetch(`/auth/invite/check?code=${encodeURIComponent(code)}`);
+      const data = await res.json();
+      if (data.valid) {
+        _inviteCode = code;
+        document.getElementById('inviteUsername').textContent = data.username;
+        document.getElementById('subtitle').textContent = 'Defina sua senha de acesso';
+        document.getElementById('formLogin').style.display  = 'none';
+        document.getElementById('formInvite').style.display = 'block';
+        document.getElementById('newPassword').focus();
+      } else {
+        const msgs = { expired: 'Este convite expirou. Solicite um novo ao administrador.', not_found: 'Código de acesso inválido.' };
+        showError(msgs[data.reason] || 'Código inválido.');
+      }
+    } catch {
+      showError('Erro ao verificar código. Tente novamente.');
+    }
+  }
+
+  const btnInvite = document.getElementById('btnInvite');
+  async function doRedeem() {
+    const np = document.getElementById('newPassword').value;
+    const cp = document.getElementById('confirmPassword').value;
+    if (np.length < 6) return showError('A senha deve ter pelo menos 6 caracteres.');
+    if (np !== cp)     return showError('As senhas não coincidem.');
+    btnInvite.disabled = true; btnInvite.textContent = 'Salvando…'; hideError();
+    try {
+      const res  = await fetch('/auth/invite/redeem', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code: _inviteCode, newPassword: np })
+      });
+      const data = await res.json();
+      if (res.ok && data.token) {
+        onLoginSuccess(data);
+      } else {
+        showError(data.error || 'Erro ao definir senha.');
+        btnInvite.disabled = false; btnInvite.textContent = 'Definir senha e entrar';
+      }
+    } catch {
+      showError('Erro de conexão.');
+      btnInvite.disabled = false; btnInvite.textContent = 'Definir senha e entrar';
+    }
+  }
+  btnInvite.addEventListener('click', doRedeem);
+  document.getElementById('formInvite').addEventListener('keydown', e => { if (e.key === 'Enter') doRedeem(); });
+
+  // ── INIT — verifica invite na URL ────────────────────────
+  const inviteParam = new URLSearchParams(window.location.search).get('invite');
+  if (inviteParam) checkInvite(inviteParam);
   </script>
 </body>
 </html>
