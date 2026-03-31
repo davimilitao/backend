@@ -229,10 +229,10 @@ function replicarPedido(i) {
   toast(`Lista replicada do Pedido ${shortId(p.id)} ✓`, 'ok');
 }
 
-function reimprimirPDF(i) {
+async function reimprimirPDF(i) {
   const backup = carrinho;
   carrinho = logPedidos[i].items || [];
-  gerarPDF(logPedidos[i].id, logPedidos[i].modalidade || MODALIDADE_GLOBAL);
+  await gerarPDF(logPedidos[i].id, logPedidos[i].modalidade || MODALIDADE_GLOBAL);
   carrinho = backup;
 }
 
@@ -515,7 +515,7 @@ async function fecharLista() {
     if (data.alertasEmbalagem?.length) {
       data.alertasEmbalagem.forEach((a, i) => setTimeout(() => toast(a, 'err', 8000), i*1000));
     } else { toast('Lista salva com sucesso!', 'ok'); }
-    gerarPDF(data.compraId, MODALIDADE_GLOBAL);
+    await gerarPDF(data.compraId, MODALIDADE_GLOBAL);
     carrinho = []; renderizarCarrinho(); localStorage.removeItem('compras_rascunho');
     await Promise.all([carregarLog(), carregarBI()]);
   } catch(err) { toast(`Erro: ${err.message}`, 'err'); }
@@ -525,25 +525,72 @@ async function fecharLista() {
 // ══════════════════════════════════════════════════════
 // 10. PDF
 // ══════════════════════════════════════════════════════
-function gerarPDF(compraId, modalidade) {
-  const totalQty = carrinho.reduce((s, i) => s + Number(i.qty), 0);
-  document.getElementById('pdf-id').textContent        = compraId;
-  document.getElementById('pdf-date').textContent      = new Date().toLocaleDateString('pt-BR', { day:'2-digit', month:'long', year:'numeric' });
+async function gerarPDF(compraId, modalidade) {
+  const itensPDF = carrinho.slice();
+  if (!itensPDF.length) return;
+
+  const totalQty = itensPDF.reduce((s, i) => s + Number(i.qty), 0);
+
+  // 1. Preenche template
+  document.getElementById('pdf-id').textContent         = compraId;
+  document.getElementById('pdf-date').textContent       = new Date().toLocaleDateString('pt-BR', { day:'2-digit', month:'long', year:'numeric' });
   document.getElementById('pdf-modalidade').textContent = modalidade || MODALIDADE_GLOBAL;
-  document.getElementById('pdf-total').textContent     = `${totalQty} unidades`;
-  document.getElementById('pdf-footer-id').textContent = compraId;
-  document.getElementById('pdf-body').innerHTML = carrinho.map(item => `
+  document.getElementById('pdf-total').textContent      = `${itensPDF.length} produto${itensPDF.length>1?'s':''} · ${totalQty} unidades`;
+  document.getElementById('pdf-footer-id').textContent  = compraId;
+
+  document.getElementById('pdf-body').innerHTML = itensPDF.map(item => `
     <tr>
-      <td style="text-align:center;width:56px;"><img src="${item.image}" class="pdf-thumb" crossorigin="anonymous" onerror="this.src='/assets/placeholder.png'"></td>
-      <td><strong>${item.name}</strong><br><small style="color:#888;">SKU: ${item.sku}</small></td>
-      <td>${item.marca}</td>
-      <td style="font-family:monospace;font-size:10px;">${item.ean}</td>
-      <td style="text-align:center;font-size:18px;font-weight:700;">${item.qty}</td>
+      <td style="text-align:center;width:56px;padding:6px 10px;">
+        <img src="${item.image || '/assets/placeholder.png'}"
+          style="width:44px;height:44px;object-fit:contain;border-radius:4px;border:1px solid #eee;"
+          crossorigin="anonymous"
+          onerror="this.src='/assets/placeholder.png'">
+      </td>
+      <td style="padding:8px 10px;"><strong>${item.name}</strong><br><small style="color:#888;font-size:10px;">SKU: ${item.sku}</small></td>
+      <td style="padding:8px 10px;font-size:11px;">${item.marca}</td>
+      <td style="padding:8px 10px;font-family:monospace;font-size:10px;">${item.ean}</td>
+      <td style="padding:8px 10px;text-align:center;font-size:20px;font-weight:700;">${item.qty}</td>
     </tr>`).join('');
+
   const element = document.getElementById('pdf-template');
-  element.style.display = 'block';
-  html2pdf().set({ margin:[12,10], filename:`Pedido_${compraId}.pdf`, image:{type:'jpeg',quality:0.98}, html2canvas:{scale:2,useCORS:true}, jsPDF:{unit:'mm',format:'a4',orientation:'portrait'} })
-    .from(element).save().then(() => { element.style.display = 'none'; });
+
+  // 2. Posiciona fora do fluxo para não afetar o layout da página
+  //    e garante que o html2canvas sempre captura do topo (scrollY=0)
+  element.style.position = 'absolute';
+  element.style.top      = '0';
+  element.style.left     = '0';
+  element.style.width    = '800px';
+  element.style.zIndex   = '-1';
+  element.style.display  = 'block';
+
+  // 3. Aguarda imagens carregarem
+  const imgs = Array.from(element.querySelectorAll('img'));
+  await Promise.all(imgs.map(img =>
+    img.complete
+      ? Promise.resolve()
+      : new Promise(res => { img.onload = res; img.onerror = res; })
+  ));
+
+  // 4. Gera PDF — scrollY:0 garante captura sempre do topo independente do scroll da página
+  await html2pdf()
+    .set({
+      margin:      [14, 12],
+      filename:    `Pedido_${compraId}.pdf`,
+      image:       { type: 'jpeg', quality: 0.95 },
+      html2canvas: { scale: 2, useCORS: true, logging: false, scrollY: 0, scrollX: 0 },
+      jsPDF:       { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak:   { mode: 'css', avoid: 'tr' },
+    })
+    .from(element)
+    .save();
+
+  // 5. Restaura estado original
+  element.style.display  = 'none';
+  element.style.position = '';
+  element.style.top      = '';
+  element.style.left     = '';
+  element.style.width    = '';
+  element.style.zIndex   = '';
 }
 
 // ══════════════════════════════════════════════════════

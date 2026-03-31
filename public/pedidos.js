@@ -50,9 +50,19 @@ function fmtDate(ms) {
 }
 function sortOrders(arr) {
   arr.sort((a,b) => {
-    if (!!a.isPriority !== !!b.isPriority) return b.isPriority ? 1 : -1;
+    const aFlex = a.logistica === 'flex' || !!a.isPriority;
+    const bFlex = b.logistica === 'flex' || !!b.isPriority;
+    if (aFlex !== bFlex) return bFlex ? 1 : -1;
     return Number(b.createdAtMs||0) - Number(a.createdAtMs||0);
   });
+}
+
+// ── BADGE DE LOGÍSTICA (Flex / Agência) ──
+function mkLogisticaBadge(o) {
+  const log = o.logistica || (o.isPriority ? 'flex' : '');
+  if (log === 'flex')   return '<span class="oc-badge badge-flex">FLEX</span>';
+  if (log === 'agency') return '<span class="oc-badge badge-agency">AGÊNCIA</span>';
+  return '';
 }
 
 // ── TOAST / BEEP / FLASH ──
@@ -285,7 +295,7 @@ function renderList() {
       <div class="oc-top">
         <div class="oc-id">${o.isPriority?'🔥 ':''}${esc(o.id)}</div>
         <div class="oc-badges">
-          ${o.isPriority ? '<span class="oc-badge badge-flex">FLEX</span>' : ''}
+          ${mkLogisticaBadge(o)}
           ${mkBadge(o.marketplace)}
         </div>
       </div>
@@ -420,11 +430,16 @@ function renderOrderView() {
 
     row.innerHTML = `
       <!-- LINHA PRINCIPAL -->
-      <div style="display:grid;grid-template-columns:72px 1fr 80px;min-height:72px;">
+      <div style="display:grid;grid-template-columns:72px 50px 1fr 80px;min-height:72px;">
 
         <!-- Foto principal -->
         <img src="${esc(mainPhoto)}" onerror="this.src='/assets/placeholder.png'"
           style="width:72px;height:72px;object-fit:cover;display:block;background:var(--depth-4);">
+
+        <!-- Qty + Botão -->
+        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;gap:4px;border-left:1px solid var(--border-subtle);">
+          <div class="qty-num">${qty}</div>
+        </div>
 
         <!-- Info -->
         <div style="padding:8px 12px;display:flex;flex-direction:column;justify-content:center;gap:5px;min-width:0;">
@@ -869,6 +884,24 @@ async function confirmarSeparado(proximoId) {
     if (r && r.ok) {
       beep(true);
       fecharModalSeparado();
+
+      // Imprime etiqueta de transporte ML (Flex e Agência)
+      const o = S.selOrder;
+      if (o && o.marketplace === 'MERCADO_LIVRE') {
+        // mlOrderId salvo diretamente no doc (pedidos novos)
+        // fallback: extrai do clienteNome padrão "Nome (apelido) [#ID]"
+        const mlId = o.mlOrderId || (() => {
+          const m = (o.clienteNome||'').match(/\[#(\d+)\]/);
+          return m ? m[1] : null;
+        })();
+        if (mlId) {
+          imprimirEtiquetaML(mlId, o.id).catch(err =>
+            toast(`Etiqueta: ${err.message}`, 'err')
+          );
+        }
+      }
+      // Shopee: etiqueta via QZ Tray — Sprint C
+
       await refreshAll();
 
       if (proximoId) {
@@ -914,6 +947,39 @@ window.confirmarExpedicao  = confirmarExpedicao;
 window.fecharModalSeparado = fecharModalSeparado;
 window.confirmarSeparado   = confirmarSeparado;
 window.copiarEtiqueta      = copiarEtiqueta;
+
+// ── IMPRIMIR ETIQUETA ML ──
+async function imprimirEtiquetaML(mlOrderId, localOrderId) {
+  toast('Buscando etiqueta de transporte...', 'info');
+  try {
+    const res = await fetch(`/api/ml/orders/${encodeURIComponent(mlOrderId)}/label`, {
+      headers: {
+        'authorization': `Bearer ${localStorage.getItem('expedicao_token')||''}`,
+        'x-terminal-id': terminalId,
+      }
+    });
+    const ct = res.headers.get('content-type') || '';
+    if (ct.includes('pdf') || ct.includes('octet')) {
+      const blob = await res.blob();
+      const url  = URL.createObjectURL(blob);
+      window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      toast('Etiqueta aberta ✓', 'ok');
+      return;
+    }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (data.pdfUrl) {
+      window.open(data.pdfUrl, '_blank');
+      toast('Etiqueta aberta ✓', 'ok');
+    } else {
+      toast('Etiqueta sem URL — imprima pelo Bling', 'info');
+    }
+  } catch (err) {
+    throw err;
+  }
+}
+window.imprimirEtiquetaML = imprimirEtiquetaML;
 
 // ── INIT ──
 refreshAll();

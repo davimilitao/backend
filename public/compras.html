@@ -115,19 +115,18 @@
     .btn-modal-ok { background:var(--accent-blue); color:#fff; border:none; border-radius:var(--r-sm); padding:8px 20px; font-weight:700; font-family:var(--font-body); font-size:13px; cursor:pointer; }
 
     /* PDF */
-    #pdf-template { display:none; background:#fff; color:#000; font-family:sans-serif; padding:28px; }
-    .pdf-header { margin-bottom:20px; border-bottom:2px solid #000; padding-bottom:12px; }
-    .pdf-header h2 { font-size:20px; margin-bottom:4px; }
-    .pdf-header p { font-size:11px; color:#555; }
-    .pdf-meta { display:flex; gap:24px; margin-bottom:20px; }
-    .pdf-meta-item { font-size:11px; }
-    .pdf-meta-item strong { display:block; font-size:10px; color:#888; text-transform:uppercase; letter-spacing:.5px; }
+    #pdf-template { display:none; background:#fff; color:#000; font-family:Arial,sans-serif; }
+    .pdf-header { margin-bottom:16px; border-bottom:2px solid #000; padding-bottom:10px; }
+    .pdf-header h2 { font-size:18px; margin-bottom:4px; }
+    .pdf-header p { font-size:10px; color:#555; }
+    .pdf-meta { display:flex; gap:24px; margin-bottom:16px; }
+    .pdf-meta-item { font-size:10px; }
+    .pdf-meta-item strong { display:block; font-size:9px; color:#888; text-transform:uppercase; letter-spacing:.5px; }
     .pdf-table { width:100%; border-collapse:collapse; font-size:11px; }
     .pdf-table th { padding:7px 10px; background:#f0f0f0; font-weight:700; text-align:left; border-bottom:1px solid #ccc; }
-    .pdf-table td { border-bottom:1px solid #eee; padding:8px 10px; vertical-align:middle; }
-    .pdf-table tr:last-child td { border-bottom:none; }
-    .pdf-thumb { width:44px; height:44px; object-fit:contain; border-radius:4px; border:1px solid #eee; }
-    .pdf-footer { margin-top:24px; border-top:1px solid #ddd; padding-top:10px; font-size:10px; color:#aaa; display:flex; justify-content:space-between; }
+    .pdf-table td { border-bottom:1px solid #eee; vertical-align:middle; }
+    .pdf-table tr { page-break-inside:avoid; }
+    .pdf-footer { margin-top:20px; border-top:1px solid #ddd; padding-top:8px; font-size:9px; color:#aaa; display:flex; justify-content:space-between; }
   </style>
   <script src="/auth-guard.js"></script>
 </head>
@@ -240,18 +239,26 @@
 
 <!-- PDF -->
 <div id="pdf-template">
-  <div class="pdf-header"><h2>PEDIDO DE COMPRA / REPOSIÇÃO</h2><p>Expedição Pro</p></div>
-  <div class="pdf-meta">
-    <div class="pdf-meta-item"><strong>ID do Pedido</strong><span id="pdf-id"></span></div>
-    <div class="pdf-meta-item"><strong>Data</strong><span id="pdf-date"></span></div>
-    <div class="pdf-meta-item"><strong>Modalidade</strong><span id="pdf-modalidade"></span></div>
-    <div class="pdf-meta-item"><strong>Total</strong><span id="pdf-total"></span></div>
+  <div style="padding:28px;">
+    <div class="pdf-header"><h2>PEDIDO DE COMPRA / REPOSIÇÃO</h2><p>Expedição Pro</p></div>
+    <div class="pdf-meta">
+      <div class="pdf-meta-item"><strong>ID do Pedido</strong><span id="pdf-id"></span></div>
+      <div class="pdf-meta-item"><strong>Data</strong><span id="pdf-date"></span></div>
+      <div class="pdf-meta-item"><strong>Modalidade</strong><span id="pdf-modalidade"></span></div>
+      <div class="pdf-meta-item"><strong>Total</strong><span id="pdf-total"></span></div>
+    </div>
+    <table class="pdf-table">
+      <thead><tr>
+        <th style="width:60px;">Foto</th>
+        <th>Produto / SKU</th>
+        <th style="width:90px;">Marca</th>
+        <th style="width:110px;">EAN</th>
+        <th style="width:70px;text-align:center;">Qtd.</th>
+      </tr></thead>
+      <tbody id="pdf-body"></tbody>
+    </table>
+    <div class="pdf-footer"><span>Expedição Pro — documento gerado automaticamente</span><span id="pdf-footer-id"></span></div>
   </div>
-  <table class="pdf-table">
-    <thead><tr><th>Foto</th><th>Produto / SKU</th><th>Marca</th><th>EAN</th><th>Quantidade</th></tr></thead>
-    <tbody id="pdf-body"></tbody>
-  </table>
-  <div class="pdf-footer"><span>Expedição Pro</span><span id="pdf-footer-id"></span></div>
 </div>
 
 <div class="toast" id="toast"></div>

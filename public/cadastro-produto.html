@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
   <link rel="stylesheet" href="/erp.css"/>
+  <link rel="stylesheet" href="/erp-custom.css">
   <style>
     .cad-layout {
       display: grid;
@@ -26,8 +27,6 @@
       cursor: pointer;
       transition: all .2s;
       background: var(--depth-3);
-      display: block;
-    margin-bottom: 15px;
     }
     .drop-zone:hover, .drop-zone.over {
       border-color: var(--accent-blue);
@@ -212,16 +211,9 @@
       <!-- COLUNA ESQUERDA: formulário -->
       <div>
 
-        <!-- Abas de entrada -->
-        <div style="display:flex;gap:0;border:1px solid var(--border-default);border-radius:var(--r-lg);overflow:hidden;margin-bottom:16px;">
-          <button class="entrada-tab active" id="tabPdf" data-action="tab-pdf"
-            style="flex:1;padding:12px;background:var(--depth-4);border:none;cursor:pointer;font-family:var(--font-body);font-size:13px;font-weight:700;color:var(--text-primary);border-right:1px solid var(--border-default);transition:all .15s;">
-            📄 Importar ficha técnica (PDF)
-          </button>
-          <button class="entrada-tab" id="tabMl" data-action="tab-ml"
-            style="flex:1;padding:12px;background:var(--depth-3);border:none;cursor:pointer;font-family:var(--font-body);font-size:13px;font-weight:700;color:var(--text-muted);transition:all .15s;">
-            🛒 Copiar anúncio do Mercado Livre
-          </button>
+        <!-- Entrada PDF -->
+        <div style="margin-bottom:16px;padding:10px 14px;background:var(--depth-3);border:1px solid var(--border-default);border-radius:var(--r-lg);">
+          <span style="font-size:13px;font-weight:700;color:var(--text-primary);">📄 Importar ficha técnica (PDF)</span>
         </div>
 
         <!-- Painel PDF -->
@@ -236,30 +228,7 @@
           <div id="extractLog" style="display:none;background:var(--depth-3);border:1px solid var(--border-default);border-radius:var(--r-md);padding:10px 14px;margin-bottom:14px;font-size:11px;"></div>
         </div>
 
-        <!-- Painel ML -->
-        <div id="painelMl" style="display:none;margin-bottom:16px;">
-          <div style="background:var(--depth-3);border:1px solid var(--border-default);border-radius:var(--r-lg);padding:18px 20px;">
-            <div style="font-size:13px;font-weight:700;margin-bottom:4px;">Cole o código, URL ou EAN do produto</div>
-            <div style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">
-              Ex: <code style="background:var(--depth-5);padding:1px 5px;border-radius:4px;">MLB4523867291</code>,
-              URL completa do ML, ou EAN como <code style="background:var(--depth-5);padding:1px 5px;border-radius:4px;">7908238813092</code>
-            </div>
-            <div style="display:flex;gap:8px;">
-              <input type="text" id="mlbInput" placeholder="MLB4523867291, URL do produto ou EAN (13 dígitos)"
-                style="flex:1;background:var(--depth-4);border:1px solid var(--border-default);border-radius:var(--r-md);padding:9px 12px;color:var(--text-primary);font-family:var(--font-body);font-size:13px;outline:none;"
-                autocomplete="off"/>
-              <button class="btn btn-primary" id="btnBuscarML" data-action="buscar-ml" style="font-size:13px;white-space:nowrap;">
-                🔍 Buscar
-              </button>
-            </div>
-            <div id="mlStatus" style="display:none;margin-top:10px;font-size:12px;"></div>
-          </div>
-          <div id="mlFotos" style="display:none;margin-top:12px;background:var(--depth-3);border:1px solid var(--border-default);border-radius:var(--r-lg);padding:14px 16px;">
-            <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px;">📷 Fotos do anúncio — serão vinculadas ao produto</div>
-            <div id="mlFotosGrid" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
-            <div style="font-size:11px;color:var(--text-muted);margin-top:8px;">As fotos serão salvas automaticamente no produto após o cadastro.</div>
-          </div>
-        </div>
+
 
         <!-- Identificação -->
         <div class="form-section">
@@ -583,7 +552,9 @@ function extrairCampos(texto){
   if(ncmMatch)campos.ncm=ncmMatch[1];
 
   // ── Dimensões ─────────────────────────────────────────────────────────────
-  // Helper que parseia "N x N x N" com vírgula ou ponto
+  // O PDF pode ter quebras de linha dentro do padrão, por isso usamos [\s\S] e normalizamos
+  const tNorm = t.replace(/\r?\n/g, ' ').replace(/\s+/g, ' '); // texto numa linha só para regex
+
   function parseDims(a,l,p){
     return {
       altura:       parseFloat(a.replace(',','.')),
@@ -594,30 +565,44 @@ function extrairCampos(texto){
   const NUM='([\\d,.]+)';
   const SEP='\\s*[xX×]\\s*';
 
-  // 1. Dimensões da EMBALAGEM — "Medidas (A x L x P) 44 x 40 x 20 cm"
-  //    Usadas para o Bling (o que o vendedor despacha)
-  const dimsEmbMatch=t.match(
+  // 1. Medidas da EMBALAGEM — "Medidas (A x L x P) 44 x 40 x 20 cm"
+  const dimsEmbMatch = tNorm.match(
     new RegExp(`Medidas?\\s*\\(A\\s*[xX]\\s*L\\s*[xX]\\s*P[^)]*\\)\\s*${NUM}${SEP}${NUM}${SEP}${NUM}`,'i')
   );
   if(dimsEmbMatch){
     const d=parseDims(dimsEmbMatch[1],dimsEmbMatch[2],dimsEmbMatch[3]);
-    campos.altura=d.altura; campos.largura=d.largura; campos.profundidade=d.profundidade;
-  }
-
-  // 2. Fallback: Dimensões EXTERNAS do produto — "Dimensões Externa do Produto (A x L x P | cm) 22 x 43,5 x 42,5"
-  //    Só usa se embalagem não foi encontrada
-  if(!campos.altura){
-    const dimsProdMatch=t.match(
-      new RegExp(`Dimens[oõ]es\\s+Externa[^(]*?\\(A\\s*[xX]\\s*L\\s*[xX]\\s*P[^)]*\\)\\s*${NUM}${SEP}${NUM}${SEP}${NUM}`,'i')
-    );
-    if(dimsProdMatch){
-      const d=parseDims(dimsProdMatch[1],dimsProdMatch[2],dimsProdMatch[3]);
+    if(d.altura && d.largura && d.profundidade){
       campos.altura=d.altura; campos.largura=d.largura; campos.profundidade=d.profundidade;
     }
   }
 
+  // 2. Fallback: Dimensões EXTERNAS — "Dimensões Externa do Produto (A x L x P | cm) 22 x 43,5 x 42,5"
+  //    Aceita pipe (|) e quebra entre o parêntese e os números
+  if(!campos.altura){
+    const dimsProdMatch = tNorm.match(
+      new RegExp(`Dimens[oõ]es?\\s+Externa[^(]*?\\([^)]*\\)\\s*${NUM}${SEP}${NUM}${SEP}${NUM}`,'i')
+    );
+    if(dimsProdMatch){
+      const d=parseDims(dimsProdMatch[1],dimsProdMatch[2],dimsProdMatch[3]);
+      if(d.altura && d.largura && d.profundidade){
+        campos.altura=d.altura; campos.largura=d.largura; campos.profundidade=d.profundidade;
+      }
+    }
+  }
+
+  // 3. Fallback genérico — qualquer "N x N x N cm" no texto
+  if(!campos.altura){
+    const genericMatch = tNorm.match(new RegExp(`${NUM}${SEP}${NUM}${SEP}${NUM}\\s*cm`,'i'));
+    if(genericMatch){
+      const d=parseDims(genericMatch[1],genericMatch[2],genericMatch[3]);
+      if(d.altura>0 && d.largura>0 && d.profundidade>0){
+        campos.altura=d.altura; campos.largura=d.largura; campos.profundidade=d.profundidade;
+      }
+    }
+  }
+
   // ── Peso líquido — "Peso do Produto 2 kg" ────────────────────────────────
-  const pesoMatch=t.match(/Peso\s+do\s+Produto\s*([\d,.]+)\s*(g|kg)?/i);
+  const pesoMatch=tNorm.match(/Peso\s+do\s+Produto\s*([\d,.]+)\s*(g|kg)?/i);
   if(pesoMatch){
     let p=parseFloat(pesoMatch[1].replace(',','.'));
     const u=(pesoMatch[2]||'').toLowerCase();
@@ -626,8 +611,7 @@ function extrairCampos(texto){
   }
 
   // ── Peso bruto — "Peso (Bruto) 2.3 kg" ───────────────────────────────────
-  // Aceita: "Peso (Bruto)", "Peso Bruto", com ou sem espaço antes do número
-  const pesoBrutoMatch=t.match(/Peso\s*\(?\s*Bruto\s*\)?\s*([\d,.]+)\s*(g|kg)?/i);
+  const pesoBrutoMatch=tNorm.match(/Peso\s*\(?\s*Bruto\s*\)?\s*([\d,.]+)\s*(g|kg)?/i);
   if(pesoBrutoMatch){
     let pb=parseFloat(pesoBrutoMatch[1].replace(',','.'));
     const u=(pesoBrutoMatch[2]||'').toLowerCase();
@@ -791,12 +775,6 @@ Gere em JSON (sem markdown):
 
 // ── Coletar dados do formulário ───────────────────────────────────────────
 function coletarDados(){
-  // Coleta apenas as fotos que o usuário manteve selecionadas (data-selected="1")
-  const fotosGrid = document.getElementById('mlFotosGrid');
-  const mlFotos = fotosGrid
-    ? Array.from(fotosGrid.querySelectorAll('img[data-selected="1"]')).map(img => img.dataset.url).filter(Boolean)
-    : [];
-
   return {
     sku:          document.getElementById('fSku').value.trim().toUpperCase(),
     nome:         document.getElementById('fNome').value.trim(),
@@ -816,8 +794,8 @@ function coletarDados(){
     tagsRaw:      document.getElementById('fTags').value.trim(),
     descricaoCurta: document.getElementById('fDescCurta').value.trim(),
     descricaoLonga: document.getElementById('fDescLonga').value.trim(),
-    mlFotos,
-    mlbIdOrigem: window._mlbIdAtual || null,
+    mlFotos:      [],
+    mlbIdOrigem:  null,
   };
 }
 
@@ -887,13 +865,6 @@ function novoCadastro(){
   document.getElementById('resultBox').style.display='none';
   document.getElementById('extractLog').style.display='none';
   document.getElementById('dropStatus').style.display='none';
-  // Reseta estado ML
-  document.getElementById('mlStatus').style.display='none';
-  document.getElementById('mlFotos').style.display='none';
-  document.getElementById('mlbInput').value='';
-  document.getElementById('mlFotosGrid').innerHTML='';
-  window._mlbIdAtual = null;
-  window._mlFotos    = [];
   [2,3].forEach(n=>setStep(n,'pending',n===2?'Criar produto no Bling':'Salvar no sistema'));
   atualizarPreview();
   window.scrollTo({top:0,behavior:'smooth'});
@@ -902,15 +873,11 @@ function novoCadastro(){
 function mostrarResultado(res){
   const box=document.getElementById('resultBox');
   box.style.display='block';
-  const fotoInfo = (res.mlFotosCount > 0)
-    ? `<div style="font-size:11px;color:var(--accent-green);margin-top:4px;">📷 ${res.mlFotosCount} foto(s) vinculada(s)</div>`
-    : '';
   box.innerHTML=`
     <div style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2);border-radius:var(--r-md);padding:14px 16px;">
       <div style="font-weight:700;color:var(--accent-green);margin-bottom:6px;">✓ ${esc(res.sku)} cadastrado</div>
       <div style="font-size:12px;color:var(--text-muted);">${esc(res.mensagem)}</div>
       ${res.blingId?`<div style="font-size:11px;color:var(--text-muted);margin-top:4px;font-family:'Space Mono',monospace;">Bling ID: ${esc(String(res.blingId))}</div>`:''}
-      ${fotoInfo}
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
         <a href="/admin?sku=${encodeURIComponent(res.sku)}" class="btn btn-primary btn-sm" style="font-size:12px;">Adicionar fotos no Admin →</a>
         <a href="/catalogo" class="btn btn-secondary btn-sm" style="font-size:12px;">Ver no Catálogo</a>
@@ -920,220 +887,7 @@ function mostrarResultado(res){
   document.getElementById('btnNovoCadastro').addEventListener('click', novoCadastro);
 }
 
-// ── Troca de aba de entrada ──────────────────────────────────────────────────
-function switchEntrada(aba){
-  document.getElementById('tabPdf').classList.toggle('active', aba==='pdf');
-  document.getElementById('tabMl').classList.toggle('active', aba==='ml');
-  document.getElementById('tabPdf').style.background  = aba==='pdf'?'var(--depth-4)':'var(--depth-3)';
-  document.getElementById('tabMl').style.background   = aba==='ml'?'var(--depth-4)':'var(--depth-3)';
-  document.getElementById('tabPdf').style.color  = aba==='pdf'?'var(--text-primary)':'var(--text-muted)';
-  document.getElementById('tabMl').style.color   = aba==='ml'?'var(--text-primary)':'var(--text-muted)';
-  document.getElementById('painelPdf').style.display = aba==='pdf'?'':'none';
-  document.getElementById('painelMl').style.display  = aba==='ml'?'':'none';
-}
-
-// ── Identificar tipo de input do usuário ─────────────────────────────────────
-// Retorna { tipo: 'mlb'|'ean', valor: string } ou null se inválido
-function identificarInputML(raw){
-  const s = raw.trim();
-  // URL ou código MLB
-  const urlMatch = s.match(/MLB[-]?(\d{6,15})/i);
-  if(urlMatch) return { tipo:'mlb', valor:'MLB'+urlMatch[1] };
-  // Código direto MLB
-  if(/^MLB\d{6,15}$/i.test(s.replace(/-/g,'')))
-    return { tipo:'mlb', valor:s.toUpperCase().replace(/-/g,'') };
-  // Só números sem MLB
-  if(/^\d{6,15}$/.test(s)){
-    // EAN: 8, 12, 13 ou 14 dígitos
-    if([8,12,13,14].includes(s.length)) return { tipo:'ean', valor:s };
-    // MLB sem prefixo: 10-12 dígitos → adiciona MLB
-    if(s.length>=10 && s.length<=12) return { tipo:'mlb', valor:'MLB'+s };
-  }
-  return null;
-}
-
-// ── Chamadas ao proxy server-side (Railway → ML com token OAuth) ──────────────
-// O ML bloqueia CORS quando o browser envia Authorization header.
-// Solução: browser chama /ml/* no Railway, Railway chama ML com Bearer token.
-
-async function mlFetchItem(mlbId) {
-  const r = await fetch(`/ml/item/${mlbId}`, { headers: { 'Accept': 'application/json' } });
-  if (!r.ok) {
-    const body = await r.json().catch(() => ({}));
-    throw new Error(body?.error || `HTTP ${r.status}`);
-  }
-  return r.json(); // já retorna { item, descricao }
-}
-
-async function mlBuscarPorEAN(ean) {
-  const r = await fetch(`/ml/busca-ean/${ean}`, { headers: { 'Accept': 'application/json' } });
-  if (!r.ok) {
-    const body = await r.json().catch(() => ({}));
-    throw new Error(body?.error || `HTTP ${r.status}`);
-  }
-  return r.json(); // já retorna { item, descricao, mlbIdEncontrado }
-}
-
-
-// ── Buscar anúncio do ML ──────────────────────────────────────────────────────
-async function buscarML(){
-  const raw = document.getElementById('mlbInput').value.trim();
-  if(!raw){toast('Cole o código MLB, URL ou EAN do produto','err');return;}
-
-  const identificado = identificarInputML(raw);
-  if(!identificado){
-    toast('Formato não reconhecido. Use MLB + números, URL do ML, ou EAN de 8-14 dígitos.','err');
-    return;
-  }
-
-  const status = document.getElementById('mlStatus');
-  const btn = document.getElementById('btnBuscarML');
-  status.style.display='block';
-  status.innerHTML='<span style="color:var(--accent-blue);">🔍 Buscando anúncio…</span>';
-  btn.classList.add('btn-loading'); btn.disabled=true;
-
-  try{
-    let d, mlbIdFinal;
-
-    if(identificado.tipo === 'mlb'){
-      d = await mlFetchItem(identificado.valor);
-      mlbIdFinal = identificado.valor;
-    } else {
-      status.innerHTML='<span style="color:var(--accent-blue);">🔍 Buscando pelo EAN no ML…</span>';
-      d = await mlBuscarPorEAN(identificado.valor);
-      mlbIdFinal = d.mlbIdEncontrado;
-    }
-
-    if(!d?.item) throw new Error('Anúncio não encontrado');
-    window._mlbIdAtual = mlbIdFinal;
-
-    const campos = extrairCamposML(d.item, d.descricao);
-    preencherFormulario(campos);
-
-    // Mostra fotos encontradas
-    if(d.item.pictures?.length){
-      document.getElementById('mlFotos').style.display='block';
-      document.getElementById('mlFotosGrid').innerHTML = d.item.pictures.slice(0,12).map((p,i)=>`
-        <div style="position:relative;cursor:pointer;" data-foto-idx="${i}" title="Clique para remover da seleção">
-          <img src="${esc(p.url.replace('-O.jpg','-I.jpg'))}"
-            style="width:72px;height:72px;object-fit:cover;border-radius:var(--r-sm);border:2px solid var(--accent-green);transition:opacity .2s;"
-            onerror="this.src='${esc(p.url)}'" data-url="${esc(p.url)}" data-selected="1"/>
-          <div style="position:absolute;top:2px;right:2px;width:16px;height:16px;background:var(--accent-green);border-radius:50%;font-size:9px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;" class="foto-check">✓</div>
-        </div>`
-      ).join('');
-
-      // Toggle seleção de foto
-      document.getElementById('mlFotosGrid').addEventListener('click', e=>{
-        const div = e.target.closest('[data-foto-idx]');
-        if(!div) return;
-        const img = div.querySelector('img');
-        const check = div.querySelector('.foto-check');
-        const selecionada = img.dataset.selected==='1';
-        img.dataset.selected = selecionada?'0':'1';
-        img.style.opacity = selecionada?'0.35':'1';
-        img.style.borderColor = selecionada?'var(--border-default)':'var(--accent-green)';
-        check.style.display = selecionada?'none':'flex';
-      });
-    }
-
-    const n = Object.values(campos).filter(v=>v!==''&&v!==null&&v!==undefined).length;
-    status.innerHTML=`<span style="color:var(--accent-green);">✓ ${n} campos extraídos — ${esc(mlbIdFinal)}</span>`;
-    toast('Anúncio importado com sucesso!','ok');
-  }catch(e){
-    status.innerHTML=`<span style="color:var(--accent-red);">✗ ${esc(e.message)}</span>`;
-    toast('Erro: '+e.message,'err');
-  }finally{
-    btn.classList.remove('btn-loading'); btn.disabled=false;
-  }
-}
-
-// ── Extrai campos do objeto retornado pela API do ML ──────────────────────────
-// Usa value_struct quando disponível para obter unidade correta
-function extrairCamposML(item, descricao){
-  const campos={};
-  campos.nome = item.title||'';
-
-  const attrs = item.attributes||[];
-
-  // Helper: retorna value_name; se preferir numérico, usa value_struct
-  const attr     = (id)=>attrs.find(a=>a.id===id)?.value_name||'';
-  const attrNum  = (id)=>{
-    const a = attrs.find(x=>x.id===id);
-    if(!a) return null;
-    // value_struct tem { number, unit } — mais confiável que value_name
-    if(a.value_struct?.number != null) return { v: Number(a.value_struct.number), u: a.value_struct.unit||'' };
-    const n = parseFloat(a.value_name);
-    if(!isNaN(n)) return { v: n, u: '' };
-    return null;
-  };
-
-  campos.marca = attr('BRAND');
-  campos.ean   = attr('GTIN') || attr('EAN') || attr('EAN_NUMBER') || '';
-  campos.sku   = attr('SELLER_SKU') || '';
-  campos.ncm   = '';
-
-  // ── Dimensões ─────────────────────────────────────────────────────────────
-  // Prefere PACKAGE_ (embalagem), fallback para dimensão do produto
-  function normDim(attrId, fallbackId){
-    const s = attrNum(attrId) || attrNum(fallbackId);
-    if(!s) return null;
-    let val = s.v;
-    const u = s.u.toLowerCase();
-    // Converte para cm
-    if(u==='mm'||u==='milímetros'||u==='millimeters') val = val/10;
-    else if(u==='m'||u==='metros'||u==='meters')       val = val*100;
-    else if(!u||u==='cm'||u==='centímetros'||u==='centimeters') {/* já em cm */}
-    else if(val > 200) val = val/10; // heurística de segurança
-    return +val.toFixed(1);
-  }
-
-  const alt = normDim('PACKAGE_HEIGHT','HEIGHT');
-  const lar = normDim('PACKAGE_WIDTH','WIDTH');
-  const pro = normDim('PACKAGE_LENGTH','LENGTH');
-  if(alt) campos.altura       = alt;
-  if(lar) campos.largura      = lar;
-  if(pro) campos.profundidade = pro;
-
-  // ── Peso ─────────────────────────────────────────────────────────────────
-  function normPeso(attrId){
-    const s = attrNum(attrId);
-    if(!s) return null;
-    let val = s.v;
-    const u = s.u.toLowerCase();
-    if(u==='g'||u==='gramas'||u==='grams'||u==='gr') val = val/1000;
-    else if(u==='mg')                                 val = val/1000000;
-    else if(!u||u==='kg'||u==='quilogramas'||u==='kilograms') {/* já em kg */}
-    else if(val > 20) val = val/1000; // heurística: >20 provavelmente gramas
-    return +val.toFixed(3);
-  }
-
-  const pesoLiq = normPeso('NET_WEIGHT') || normPeso('WEIGHT');
-  const pesoBruto = normPeso('GROSS_WEIGHT') || normPeso('PACKAGE_WEIGHT');
-  if(pesoLiq)   campos.pesoLiquido = pesoLiq;
-  if(pesoBruto) campos.pesoBruto   = pesoBruto;
-  else if(pesoLiq) campos.pesoBruto = pesoLiq; // fallback: assume bruto ≈ líquido se não vier
-
-  campos.preco = item.price||0;
-
-  // Descrição
-  if(descricao?.plain_text) campos.descLonga = descricao.plain_text.slice(0,2000);
-  else if(descricao?.text)  campos.descLonga = descricao.text.replace(/<[^>]+>/g,'').slice(0,2000);
-  if(campos.descLonga){
-    const primeiraFrase = campos.descLonga.match(/^[^.!?]{20,}[.!?]/);
-    if(primeiraFrase) campos.descCurta = primeiraFrase[0].trim().slice(0,180);
-  }
-
-  // Salva fotos para envio no cadastro (todas — usuário deseleciona o que não quer)
-  window._mlFotos = (item.pictures||[]).map(p=>p.url);
-
-  return campos;
-}
-
 // ── Bind de eventos via addEventListener (sem inline onclick) ─────────────────
-document.getElementById('btnBuscarML').addEventListener('click', buscarML);
-document.getElementById('mlbInput').addEventListener('keydown', e=>{ if(e.key==='Enter') buscarML(); });
-document.getElementById('tabPdf').addEventListener('click', ()=>switchEntrada('pdf'));
-document.getElementById('tabMl').addEventListener('click',  ()=>switchEntrada('ml'));
 document.getElementById('btnGerarTexto').addEventListener('click', gerarTextoIA);
 document.getElementById('btnPublicar').addEventListener('click', publicar);
 document.getElementById('btnSalvarLocal').addEventListener('click', salvarSomenteLocal);

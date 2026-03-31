@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/erp.css" />
+  <link rel="stylesheet" href="/erp-custom.css">
   <style>
     /* ── LAYOUT GERAL ── */
     .orders-layout {
@@ -64,6 +65,7 @@
     .badge-ml    { background: rgba(245,200,66,.9); color: #000; }
     .badge-shop  { background: rgba(249,115,22,.15); color: var(--accent-orange); border: 1px solid rgba(249,115,22,.25); }
     .badge-flex  { background: var(--accent-yellow); color: #000; }
+    .badge-agency { background: rgba(249,115,22,.15); color: var(--accent-orange); border: 1px solid rgba(249,115,22,.25); font-size: 9px; }
     .badge-other { background: var(--depth-5); color: var(--text-secondary); border: 1px solid var(--border-default); }
     .oc-ratio { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--text-secondary); }
     .oc-time  { font-size: 10px; color: var(--text-muted); margin-top: 4px; }
@@ -111,7 +113,7 @@
     /* ── ITEM ROW ── */
     .item-row {
       background: var(--depth-3); border: 1px solid var(--border-default);
-      border-radius: var(--r-md); overflow: hidden; transition: border-color var(--transition-fast);
+      border-radius: var(--r-md); overflow: clip; transition: border-color var(--transition-fast);
       position: relative;
     }
     .item-row.checked { border-color: rgba(16,185,129,.25); background: rgba(16,185,129,.03); }

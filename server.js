@@ -93,6 +93,10 @@ app.get('/financas', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'financas.
 app.get('/bling',   (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'bling.html')));
 app.get('/config',  (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'config.html')));
 app.get('/cadastrar', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'cadastro-produto.html')));
+app.get('/enriquecer-xml', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'enriquecer-xml.html')));
+app.get('/ml-dashboard', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'ml-dashboard.html')));
+app.get('/produto-studio', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'produto-studio.html')));
+
 
 // ✅ uploads locais (fotos reais do estoque)
 const UPLOADS_DIR = path.join(PUBLIC_DIR, 'uploads');
@@ -459,6 +463,8 @@ app.post('/orders/manual', async (req, res, next) => {
         status: 'pending',
         clienteNome: clienteNome || '',
         isPriority,
+        logistica: isPriority ? 'flex' : (safeTrim(req.body.logistica) || 'agency'),
+        mlOrderId: safeTrim(req.body.mlOrderId) || null,
         items,
         allowConfirmOnlyIfAllChecked: true,
         createdAtMs,
@@ -1176,7 +1182,6 @@ app.get('/embalagens/alerts', async (req, res, next) => {
 
 // ================================================================
 // ROTA DE IMPORTAÇÃO VIA BROWSER
-// Adicione no server.js ANTES de "// ---------------- Errors"
 // E adicione a rota da página junto com as outras estáticas:
 //   app.get('/importar', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'importar.html')));
 // ================================================================
@@ -1284,7 +1289,6 @@ app.post('/import/products', async (req, res, next) => {
 });
 
 // ================================================================
-// ADICIONAR NO server.js ANTES de "// ---------------- Errors"
 // Rota que retorna TODOS os produtos + overrides para o catálogo
 // ================================================================
 
@@ -1739,7 +1743,6 @@ app.delete('/api/despesas/:rowIndex', requireAuth(['admin']), async (req, res, n
 // BLING INTEGRATION
 // ================================================================
 // ================================================================
-// BLING MODULE — colar no server.js ANTES de "// ---------------- Errors"
 // ================================================================
 
 const BLING_CLIENT_ID     = process.env.BLING_CLIENT_ID     || '';
@@ -1855,9 +1858,13 @@ app.post('/produtos/cadastrar', async (req, res, next) => {
       marca: { descricao: marca },
       pesoLiquido:  Number(b.pesoLiquido)  || 0,
       pesoBruto:    Number(b.pesoBruto)    || 0,
-      largura:      Number(b.largura)      || 0,
-      altura:       Number(b.altura)       || 0,
-      profundidade: Number(b.profundidade) || 0,
+      // Bling v3 exige dimensões dentro do objeto "dimensoes"
+      dimensoes: {
+        largura:      Number(b.largura)      || 0,
+        altura:       Number(b.altura)       || 0,
+        profundidade: Number(b.profundidade) || 0,
+        unidade:      'cm',
+      },
       itensPorCaixa: Number(b.itensPorCaixa) || 1,
       observacoes:  safeTrim(b.ncm) ? `NCM: ${safeTrim(b.ncm)}` : '',
     };
@@ -2438,7 +2445,7 @@ app.get('/bling/debug/lista', async (req, res, next) => {
 // ── CLONAR NF → CRIAR PEDIDO ─────────────────────────────────────
 app.post('/bling/clonar', async (req, res, next) => {
   try {
-    const { blingNfId, marketplace, itens, clienteNome, numeroPedido } = req.body;
+    const { blingNfId, marketplace, itens, clienteNome, numeroPedido, mlOrderId, logistica } = req.body;
 
     if (!itens || !itens.length) return res.status(400).json({ error: 'Nenhum item enviado. Abra os itens da NF antes de clonar.' });
 
@@ -2508,7 +2515,9 @@ app.post('/bling/clonar', async (req, res, next) => {
         createdAtMs,
         updatedAtMs:   createdAtMs,
         lockedBy:      terminalId,
-        lockedAt:      createdAtMs,
+        mlOrderId:  mlOrderId  || null,
+        logistica:  logistica  || 'agency', 
+        lockedAt:      createdAtMs, 
         skusFaltando:  skusFaltando.length ? skusFaltando : null,
       });
       return { orderId };
@@ -2530,10 +2539,10 @@ app.post('/bling/clonar', async (req, res, next) => {
 
 // Perfis padrão caso o Firestore não tenha
 const PERFIS_DEFAULT = {
-  admin:      { nome: 'Super Admin', avatar: 'DA', tema: 'dark',  modulos: ['pedidos','manual','bling','admin','catalogo','embalagens','financas','compras','importar','index','config'] },
-  operacao:   { nome: 'Operação',    avatar: 'SU', tema: 'dark',  modulos: ['pedidos','manual','bling','embalagens','index'] },
+  admin:      { nome: 'Super Admin', avatar: 'DA', tema: 'dark',  modulos: ['pedidos','manual','bling','ml-dashboard','admin','catalogo','embalagens','cadastrar','enriquecer-xml','financas','compras','importar','index','config'] },
+  operacao:   { nome: 'Operação',    avatar: 'SU', tema: 'dark',  modulos: ['pedidos','manual','bling','ml-dashboard','embalagens','index'] },
   financeiro: { nome: 'Financeiro',  avatar: 'JE', tema: 'dark',  modulos: ['financas','compras','index'] },
-  catalogo:   { nome: 'Catálogo',    avatar: 'DN', tema: 'dark',  modulos: ['admin','catalogo','embalagens','compras','index'] },
+  catalogo:   { nome: 'Catálogo',    avatar: 'DN', tema: 'dark',  modulos: ['admin','catalogo','embalagens','cadastrar','enriquecer-xml','compras','index'] },
   vendas:     { nome: 'Vendas',      avatar: 'VE', tema: 'light', modulos: ['catalogo','index'] },
 };
 
@@ -2592,7 +2601,7 @@ app.put('/api/perfis/:id', async (req, res, next) => {
     }
 
     // Validar módulos
-    const modulosValidos = ['pedidos','manual','bling','admin','catalogo','embalagens','financas','compras','importar','index','config'];
+    const modulosValidos = ['pedidos','manual','bling','ml-dashboard','admin','catalogo','embalagens','cadastrar','enriquecer-xml','financas','compras','importar','index','config'];
     if (clean.modulos) {
       clean.modulos = clean.modulos.filter(m => modulosValidos.includes(m));
     }
@@ -2613,7 +2622,7 @@ app.post('/api/perfis', async (req, res, next) => {
     if (!id || !nome) return res.status(400).json({ error: 'id e nome obrigatórios' });
 
     const temasValidos   = ['dark','light','hc','ml'];
-    const modulosValidos = ['pedidos','manual','bling','admin','catalogo','embalagens','financas','compras','importar','index','config'];
+    const modulosValidos = ['pedidos','manual','bling','ml-dashboard','admin','catalogo','embalagens','cadastrar','enriquecer-xml','financas','compras','importar','index','config'];
 
     const data = {
       nome,
@@ -2990,8 +2999,1080 @@ app.get('/ml/diag', async (req, res) => {
   res.json(results);
 });
 
+// GET /ml/diag-orders — testa múltiplas URLs da API de pedidos e devolve raw
+// Acesse: /ml/diag-orders para ver exatamente o que o ML retorna
+app.get('/ml/diag-orders', async (req, res) => {
+  const out = {};
+  let token, userId;
+  try {
+    token  = await mlEnsureToken();
+    const me = await fetchWithTimeout(`${ML_API_BASE}/users/me`, {
+      headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' }
+    }, 8000);
+    const meData = await me.json();
+    userId = meData.id;
+    out.userId   = userId;
+    out.nickname = meData.nickname;
+  } catch(e) { return res.json({ error: e.message }); }
+
+  const headers = { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' };
+
+  // Testa 6 variações de URL para descobrir qual funciona
+  const tests = [
+    { key: 'A_recent_no_filter',    url: `${ML_API_BASE}/orders/search?seller=${userId}&limit=5` },
+    { key: 'B_date_created_today',  url: `${ML_API_BASE}/orders/search?seller=${userId}&order.date_created.from=2026-03-27T00:00:00.000-03:00&limit=5` },
+    { key: 'C_sort_date_desc',      url: `${ML_API_BASE}/orders/search?seller=${userId}&sort=date_desc&limit=5` },
+    { key: 'D_q_paid',              url: `${ML_API_BASE}/orders/search?seller=${userId}&q=paid&limit=5` },
+    { key: 'E_myfeeds',             url: `${ML_API_BASE}/orders/search?seller=${userId}&limit=5&offset=0` },
+    { key: 'F_shipments_endpoint',  url: `${ML_API_BASE}/shipments/search?seller_id=${userId}&status=ready_to_ship&limit=5` },
+  ];
+
+  for (const t of tests) {
+    try {
+      const r   = await fetchWithTimeout(t.url, { headers }, 10000);
+      const txt = await r.text();
+      let parsed;
+      try { parsed = JSON.parse(txt); } catch { parsed = txt.slice(0, 300); }
+      out[t.key] = {
+        status: r.status,
+        url:    t.url.replace(ML_API_BASE, ''),
+        total:  parsed?.paging?.total ?? parsed?.total ?? '?',
+        count:  (parsed?.results || parsed?.data || []).length,
+        first:  (parsed?.results || parsed?.data || []).slice(0,1).map(o => ({
+          id: o.id, status: o.status,
+          date: (o.date_created||'').slice(0,16),
+          ship_status: o.shipping?.status,
+        })),
+        error: parsed?.error || parsed?.message || null,
+      };
+    } catch(e) {
+      out[t.key] = { error: e.message };
+    }
+  }
+
+  res.json(out);
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// ML DASHBOARD — Rotas Express
+// Adicione este bloco no server.js ANTES da seção "FIM — Mercado Livre"
+// (logo abaixo das rotas /ml/diag e /ml/busca-ean existentes)
+//
+// Pré-requisitos já existentes no server.js:
+//   - mlEnsureToken()  — obtém/renova access_token do ML
+//   - blingFetch()     — GET autenticado no Bling
+//   - fetchWithTimeout()
+//   - ML_API_BASE, BLING_API_BASE
+//   - db (Firestore)
+//   - safeTrim(), nowMs()
+// ════════════════════════════════════════════════════════════════════════════
+
+// Rota do HTML (adicione junto com as outras app.get('/', ...))
+// app.get('/ml-dashboard', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'ml-dashboard.html')));
+
+
+// ── Helpers internos ─────────────────────────────────────────────────────────
+
+/**
+ * Retorna a data de hoje no formato YYYY-MM-DD no timezone America/Sao_Paulo
+ */
+function getTodayBR() {
+  const now = new Date();
+  const br  = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(now);
+  const p = {};
+  for (const part of br) p[part.type] = part.value;
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
+/**
+ * Resolve o status local de um pedido ML.
+ * Prioridade: Firestore (ml_order_status) > padrão 'imprimir'
+ */
+async function resolveLocalStatus(orderId) {
+  try {
+    const doc = await db.collection('ml_order_status').doc(String(orderId)).get();
+    if (doc.exists) return doc.data().status || 'imprimir';
+  } catch (_) {}
+  return 'imprimir';
+}
+
+/**
+ * Salva o status local de um pedido no Firestore
+ */
+async function saveLocalStatus(orderId, status) {
+  await db.collection('ml_order_status').doc(String(orderId)).set({
+    status,
+    updatedAtMs: Date.now(),
+  }, { merge: true });
+}
+
+/**
+ * Detecta o tipo de logística do pedido
+ */
+function detectLogistica(order) {
+  const tags    = order.tags || [];
+  const logType = order.shipping?.logistic_type || '';
+  const mode    = order.shipping?.shipping_option?.shipping_method_type || '';
+
+  if (tags.includes('fulfillment') || logType === 'fulfillment')  return 'fulfillment';
+  if (tags.includes('self_service') || logType === 'self_service') return 'flex';
+  if (mode === 'pickup_point' || logType === 'pickup')             return 'pickup';
+  return 'agency'; // padrão: agência
+}
+
+/**
+ * Formata hora no timezone BR
+ */
+function formatTimeBR(isoStr) {
+  if (!isoStr) return '';
+  try {
+    return new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      hour: '2-digit', minute: '2-digit'
+    }).format(new Date(isoStr));
+  } catch (_) { return ''; }
+}
+
+
+// ════════════════════════════════════════════════════════════════════════════
+// GET /api/ml/orders/today
+// Lista pedidos do dia com status paid + ready_to_ship do Mercado Livre.
+// Enriquece cada pedido com o status local (imprimir / expedir / enviado)
+// salvo no Firestore (coleção ml_order_status).
+// ════════════════════════════════════════════════════════════════════════════
+app.get('/api/ml/orders/today', async (req, res, next) => {
+  try {
+    const token   = await mlEnsureToken();
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Accept':        'application/json',
+    };
+
+    // Busca userId do ML (necessário para listar pedidos)
+    const meRes  = await fetchWithTimeout(`${ML_API_BASE}/users/me`, { headers }, 8000);
+    const meData = await meRes.json();
+    const userId = meData.id;
+    if (!userId) throw Object.assign(new Error('Não foi possível obter o ID do vendedor ML'), { statusCode: 502 });
+
+    // Busca pedidos: paid + ready_to_ship de hoje
+    const today = getTodayBR();
+    const urlPaid  = `${ML_API_BASE}/orders/search?seller=${userId}&order.status=paid&order.date_created.from=${today}T00:00:00.000-03:00&limit=50`;
+    const urlReady = `${ML_API_BASE}/orders/search?seller=${userId}&order.status=paid&shipping.status=ready_to_ship&limit=50`;
+
+    const [rPaid, rReady] = await Promise.allSettled([
+      fetchWithTimeout(urlPaid,  { headers }, 12000),
+      fetchWithTimeout(urlReady, { headers }, 12000),
+    ]);
+
+    const seen   = new Set();
+    const orders = [];
+
+    async function processRes(settled) {
+      if (settled.status !== 'fulfilled' || !settled.value.ok) return;
+      const data = await settled.value.json();
+      for (const o of (data.results || [])) {
+        if (seen.has(o.id)) continue;
+        seen.add(o.id);
+        orders.push(o);
+      }
+    }
+    await processRes(rPaid);
+    await processRes(rReady);
+
+    // Busca status local de todos em paralelo
+    const statusList = await Promise.all(orders.map(o => resolveLocalStatus(o.id)));
+
+    const enriched = orders.map((o, i) => ({
+      ...o,
+      logistica:     detectLogistica(o),
+      _localStatus:  statusList[i],
+      _createdTime:  formatTimeBR(o.date_created),
+    }));
+
+    // Ordena: imprimir → expedir → enviado, e por hora de criação desc
+    const order = { imprimir: 0, expedir: 1, enviado: 2, cancelado: 3 };
+    enriched.sort((a, b) =>
+      (order[a._localStatus] ?? 9) - (order[b._localStatus] ?? 9) ||
+      new Date(b.date_created) - new Date(a.date_created)
+    );
+
+    res.json({ orders: enriched, total: enriched.length, date: today });
+
+  } catch (err) {
+    console.error('[GET /api/ml/orders/today]', err.message);
+    next(err);
+  }
+});
+
+
+// ════════════════════════════════════════════════════════════════════════════
+// POST /api/ml/orders/:orderId/status
+// Salva o status local do pedido (imprimir / expedir / enviado) no Firestore.
+// Não chama a API do ML — é apenas controle interno de expedição.
+// ════════════════════════════════════════════════════════════════════════════
+app.post('/api/ml/orders/:orderId/status', async (req, res, next) => {
+  try {
+    const orderId = safeTrim(req.params.orderId);
+    const status  = safeTrim(req.body.status);
+
+    const validStatus = ['imprimir', 'expedir', 'enviado', 'cancelado'];
+    if (!validStatus.includes(status)) {
+      return res.status(400).json({ error: `Status inválido. Use: ${validStatus.join(' | ')}` });
+    }
+
+    await saveLocalStatus(orderId, status);
+
+    res.json({ ok: true, orderId, status });
+  } catch (err) {
+    console.error('[POST /api/ml/orders/:orderId/status]', err.message);
+    next(err);
+  }
+});
+
+
+// ════════════════════════════════════════════════════════════════════════════
+// GET /api/ml/orders/:orderId/label
+// Retorna a URL da etiqueta de transporte do ML para um pedido.
+// Se o ML retornar PDF diretamente, repassamos a URL.
+// ════════════════════════════════════════════════════════════════════════════
+app.get('/api/ml/orders/:orderId/label', async (req, res, next) => {
+  try {
+    const orderId = safeTrim(req.params.orderId);
+    const token   = await mlEnsureToken();
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Accept':        'application/json',
+    };
+
+    // 1. Busca o shipment_id do pedido
+    const orderRes  = await fetchWithTimeout(`${ML_API_BASE}/orders/${orderId}`, { headers }, 8000);
+    if (!orderRes.ok) throw Object.assign(new Error(`Pedido ${orderId} não encontrado`), { statusCode: 404 });
+    const orderData = await orderRes.json();
+    const shipmentId = orderData.shipping?.id;
+    if (!shipmentId) throw Object.assign(new Error('Pedido sem envio associado'), { statusCode: 400 });
+
+    // 2. Solicita a URL da etiqueta
+    const labelRes  = await fetchWithTimeout(
+      `${ML_API_BASE}/shipments/${shipmentId}/labels?response_type=zpl2&shipment_ids=${shipmentId}`,
+      { headers }, 10000
+    );
+
+    // ML pode retornar application/pdf ou application/json com URL
+    const contentType = labelRes.headers.get('content-type') || '';
+
+    if (contentType.includes('pdf') || contentType.includes('octet')) {
+      // Retorna o PDF como stream
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `inline; filename="etiqueta-${orderId}.pdf"`);
+      const buf = await labelRes.arrayBuffer();
+      return res.send(Buffer.from(buf));
+    }
+
+    // Tenta como JSON
+    const labelData = await labelRes.json().catch(() => ({}));
+    const pdfUrl = labelData.url || null;
+
+    // Também retorna dados do destinatário para o preview
+    const shipping = orderData.shipping || {};
+    const buyer    = orderData.buyer   || {};
+
+    res.json({
+      ok: true,
+      orderId,
+      shipmentId,
+      tracking_number: shipping.tracking_number || null,
+      pdfUrl,
+      buyer: buyer.nickname,
+      receiver: orderData.shipping?.receiver_address || null,
+    });
+
+  } catch (err) {
+    console.error('[GET /api/ml/orders/:orderId/label]', err.message);
+    next(err);
+  }
+});
+
+
+// ════════════════════════════════════════════════════════════════════════════
+// POST /api/ml/labels/batch
+// Gera PDF com múltiplas etiquetas de transporte.
+// Body: { orderIds: string[] }
+// ════════════════════════════════════════════════════════════════════════════
+app.post('/api/ml/labels/batch', async (req, res, next) => {
+  try {
+    const orderIds = Array.isArray(req.body.orderIds) ? req.body.orderIds : [];
+    if (!orderIds.length) return res.status(400).json({ error: 'orderIds obrigatório' });
+
+    const token   = await mlEnsureToken();
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Accept':        'application/json',
+    };
+
+    // Busca shipment_ids em paralelo
+    const orderResults = await Promise.allSettled(
+      orderIds.map(id => fetchWithTimeout(`${ML_API_BASE}/orders/${id}`, { headers }, 8000).then(r => r.json()))
+    );
+
+    const shipmentIds = orderResults
+      .filter(r => r.status === 'fulfilled' && r.value?.shipping?.id)
+      .map(r => r.value.shipping.id);
+
+    if (!shipmentIds.length) throw new Error('Nenhum envio encontrado para os pedidos informados');
+
+    // Solicita etiquetas em lote
+    const batchRes = await fetchWithTimeout(
+      `${ML_API_BASE}/shipments/labels?response_type=zpl2&shipment_ids=${shipmentIds.join(',')}`,
+      { headers }, 15000
+    );
+
+    const contentType = batchRes.headers.get('content-type') || '';
+
+    if (contentType.includes('pdf') || contentType.includes('octet')) {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `inline; filename="etiquetas-lote.pdf"`);
+      const buf = await batchRes.arrayBuffer();
+      return res.send(Buffer.from(buf));
+    }
+
+    const data = await batchRes.json().catch(() => ({}));
+    res.json({ ok: true, shipmentIds, pdfUrl: data.url || null });
+
+  } catch (err) {
+    console.error('[POST /api/ml/labels/batch]', err.message);
+    next(err);
+  }
+});
+
+
+// ════════════════════════════════════════════════════════════════════════════
+// GET /api/ml/orders/:orderId/danfe
+// Busca no Bling a DANFE simplificada vinculada ao pedido ML.
+// Estratégia: busca NF pelo número do pedido ML no campo obs/clienteNome.
+// ════════════════════════════════════════════════════════════════════════════
+app.get('/api/ml/orders/:orderId/danfe', async (req, res, next) => {
+  try {
+    const orderId = safeTrim(req.params.orderId);
+
+    // Busca NFs do Bling de hoje com o ID do pedido ML
+    const today = getTodayBR().replace(/-/g, '/');
+    const data  = await blingFetch(
+      `/notas-fiscais?situacoes[]=5&dataEmissaoInicio=${today}&dataEmissaoFim=${today}&limite=100`
+    );
+    const nfs = (data?.data || []);
+
+    // Tenta encontrar a NF cujo campo contém o orderId
+    const nf = nfs.find(n =>
+      (n.observacoes || '').includes(orderId) ||
+      (n.numero || '').toString() === orderId
+    );
+
+    if (!nf) {
+      // Fallback: retorna URL de listagem de NFs do Bling
+      return res.json({
+        ok: false,
+        orderId,
+        danfeUrl: null,
+        message: `NF não encontrada no Bling para o pedido ${orderId}. Acesse o Bling manualmente.`,
+        blingUrl: `https://app2.bling.com.br/notas.fiscais.saida.php`,
+      });
+    }
+
+    // Solicita URL do DANFE simplificado
+    let danfeUrl = null;
+    try {
+      const danfeData = await blingFetch(`/notas-fiscais/${nf.id}/danfe?tipo=simplificado`);
+      danfeUrl = danfeData?.data?.url || null;
+    } catch (_) {}
+
+    res.json({ ok: true, orderId, nfId: nf.id, nfNumero: nf.numero, danfeUrl });
+
+  } catch (err) {
+    console.error('[GET /api/ml/orders/:orderId/danfe]', err.message);
+    next(err);
+  }
+});
+
+
+// ════════════════════════════════════════════════════════════════════════════
+// GET /api/ml/shipments/today
+// Retorna resumo dos envios do dia:
+//   - tipos de logística (agência, flex, full, coleta) e quantidades
+//   - horário de corte da agência (de hoje)
+//   - código de autorização Flex
+// ════════════════════════════════════════════════════════════════════════════
+app.get('/api/ml/shipments/today', async (req, res, next) => {
+  try {
+    const token   = await mlEnsureToken();
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Accept':        'application/json',
+    };
+
+    const meRes  = await fetchWithTimeout(`${ML_API_BASE}/users/me`, { headers }, 8000);
+    const meData = await meRes.json();
+    const userId = meData.id;
+    if (!userId) throw new Error('Não foi possível obter userId do ML');
+
+    // Busca envios ready_to_ship
+    const today = getTodayBR();
+    const shipUrl = `${ML_API_BASE}/orders/search?seller=${userId}&shipping.status=ready_to_ship&limit=50`;
+    const shipRes = await fetchWithTimeout(shipUrl, { headers }, 12000);
+    const shipData = shipRes.ok ? await shipRes.json() : { results: [] };
+    const orders  = shipData.results || [];
+
+    // Monta lista de envios com logística
+    const shipments = orders.map(o => ({
+      orderId:   o.id,
+      logistica: detectLogistica(o),
+      needsLabel: !o.shipping?.tracking_number,
+      tracking:  o.shipping?.tracking_number || null,
+    }));
+
+    // Busca horário de corte (logistic_center / shipping_preference do vendedor)
+    let cutoffTime = null;
+    let authCode   = null;
+    try {
+      const prefRes  = await fetchWithTimeout(
+        `${ML_API_BASE}/users/${userId}/shipping_preferences`,
+        { headers }, 8000
+      );
+      if (prefRes.ok) {
+        const pref = await prefRes.json();
+        // O ML retorna cut_off em custom_shipping_options ou modes
+        const opts = pref.custom_shipping_options || pref.modes || [];
+        for (const opt of opts) {
+          if (opt.cut_off_time) {
+            // cut_off_time é no formato "HH:MM:SS"
+            const [h, m] = (opt.cut_off_time || '').split(':');
+            if (h && m) {
+              const d = new Date();
+              d.setHours(Number(h), Number(m), 0, 0);
+              cutoffTime = d.toISOString();
+              break;
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    // Busca código de autorização Flex (se disponível)
+    try {
+      const flexRes = await fetchWithTimeout(
+        `${ML_API_BASE}/users/${userId}/shipping_preferences/flex`,
+        { headers }, 8000
+      );
+      if (flexRes.ok) {
+        const flex = await flexRes.json();
+        authCode = flex.authorization_code || flex.code || null;
+      }
+    } catch (_) {}
+
+    res.json({
+      ok:          true,
+      date:        today,
+      userId,
+      shipments,
+      total:       shipments.length,
+      cutoffTime,
+      authCode,
+    });
+
+  } catch (err) {
+    console.error('[GET /api/ml/shipments/today]', err.message);
+    next(err);
+  }
+});
+
+
+// ════════════════════════════════════════════════════════════════════════════
+// GET /api/ml/claims
+// Lista reclamações abertas do Mercado Livre.
+// ════════════════════════════════════════════════════════════════════════════
+app.get('/api/ml/claims', async (req, res, next) => {
+  try {
+    const token   = await mlEnsureToken();
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Accept':        'application/json',
+    };
+
+    const meRes  = await fetchWithTimeout(`${ML_API_BASE}/users/me`, { headers }, 8000);
+    const meData = await meRes.json();
+    const userId = meData.id;
+    if (!userId) throw new Error('Não foi possível obter userId do ML');
+
+    // Busca reclamações abertas (como vendedor)
+    const claimRes = await fetchWithTimeout(
+      `${ML_API_BASE}/post-purchase/claims/search?role=seller&status=opened&limit=20&caller.id=${userId}`,
+      { headers }, 12000
+    );
+
+    let claims = [];
+    if (claimRes.ok) {
+      const data = await claimRes.json();
+      claims = data.data || data.results || [];
+    }
+
+    // Também busca em mediação
+    const medRes = await fetchWithTimeout(
+      `${ML_API_BASE}/post-purchase/claims/search?role=seller&status=in_mediation&limit=20&caller.id=${userId}`,
+      { headers }, 12000
+    ).catch(() => null);
+    if (medRes?.ok) {
+      const medData = await medRes.json();
+      const inMed = medData.data || medData.results || [];
+      claims = [...claims, ...inMed];
+    }
+
+    res.json({ ok: true, claims, total: claims.length });
+
+  } catch (err) {
+    console.error('[GET /api/ml/claims]', err.message);
+    next(err);
+  }
+});
+
+
+// ════════════════════════════════════════════════════════════════════════════
+// POST /api/ml/scan-baixa
+// Recebe o código de rastreio lido pelo scanner e:
+//   1. Procura o pedido com esse tracking_number no Firestore/ML
+//   2. Marca o status local como 'enviado'
+//   3. Retorna dados do pedido para feedback visual
+//
+// Body: { code: string }  (código de barras da etiqueta de transporte)
+// ════════════════════════════════════════════════════════════════════════════
+app.post('/api/ml/scan-baixa', async (req, res, next) => {
+  try {
+    const code = safeTrim(req.body.code);
+    if (!code) return res.status(400).json({ error: 'code obrigatório' });
+
+    // Estratégia 1: busca no Firestore ml_order_status por tracking_number
+    const fsSnap = await db.collection('ml_order_status')
+      .where('tracking_number', '==', code)
+      .limit(1)
+      .get();
+
+    if (!fsSnap.empty) {
+      const doc = fsSnap.docs[0];
+      const data = doc.data();
+
+      if (data.status === 'enviado') {
+        return res.json({ ok: true, alreadyDone: true, orderId: doc.id, buyer: data.buyer || null });
+      }
+
+      await doc.ref.update({ status: 'enviado', updatedAtMs: Date.now() });
+      return res.json({ ok: true, orderId: doc.id, buyer: data.buyer || null, tracking: code });
+    }
+
+    // Estratégia 2: busca no ML pela shipping API
+    const token   = await mlEnsureToken();
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Accept':        'application/json',
+    };
+
+    const shipRes = await fetchWithTimeout(
+      `${ML_API_BASE}/shipments/search?q=${encodeURIComponent(code)}&limit=5`,
+      { headers }, 10000
+    ).catch(() => null);
+
+    let orderId = null;
+    let buyer   = null;
+
+    if (shipRes?.ok) {
+      const shipData = await shipRes.json();
+      const results  = shipData.results || shipData.data || [];
+      if (results.length > 0) {
+        const ship = results[0];
+        // Busca o pedido pelo shipment_id
+        const orderSearch = await fetchWithTimeout(
+          `${ML_API_BASE}/orders/search?shipping.id=${ship.id}&limit=1`,
+          { headers }, 8000
+        ).catch(() => null);
+        if (orderSearch?.ok) {
+          const od = await orderSearch.json();
+          const firstOrder = (od.results || [])[0];
+          if (firstOrder) {
+            orderId = firstOrder.id;
+            buyer   = firstOrder.buyer?.nickname || null;
+          }
+        }
+      }
+    }
+
+    if (!orderId) {
+      // Estratégia 3: o código pode ser o próprio orderId (bipe manual)
+      if (/^\d{10,15}$/.test(code)) {
+        const orderRes = await fetchWithTimeout(`${ML_API_BASE}/orders/${code}`, { headers }, 8000).catch(() => null);
+        if (orderRes?.ok) {
+          const od = await orderRes.json();
+          orderId = od.id;
+          buyer   = od.buyer?.nickname || null;
+        }
+      }
+    }
+
+    if (!orderId) {
+      return res.status(404).json({ error: `Código "${code}" não encontrado em nenhum pedido de hoje` });
+    }
+
+    // Salva status e tracking
+    await db.collection('ml_order_status').doc(String(orderId)).set({
+      status:          'enviado',
+      tracking_number: code,
+      buyer,
+      updatedAtMs:     Date.now(),
+    }, { merge: true });
+
+    res.json({ ok: true, orderId, buyer, tracking: code });
+
+  } catch (err) {
+    console.error('[POST /api/ml/scan-baixa]', err.message);
+    next(err);
+  }
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// ADICIONE ESTA LINHA NO server.js (rotas estáticas):
+//   app.get('/ml-dashboard', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'ml-dashboard.html')));
+//
+// E no config.html, na lista de módulos:
+//   { id: 'ml-dashboard', nome: 'ML Dashboard', rota: '/ml-dashboard', icone: '🛒' }
+// ════════════════════════════════════════════════════════════════════════════
+
+
 // ════════════════════════════════════════════════════════════════════════════
 // FIM — Mercado Livre
+// ════════════════════════════════════════════════════════════════════════════
+
+// ════════════════════════════════════════════════════════════════════════════
+// ENRIQUECER PRODUTOS — atualização em lote via XML de NF + PDFs
+// ════════════════════════════════════════════════════════════════════════════
+
+// Helper: PUT autenticado no Bling (atualização de produto)
+async function blingPut(path, body) {
+  const token = await blingEnsureToken();
+  const res = await fetch(`${BLING_API_BASE}${path}`, {
+    method: 'PUT',
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
+  if (res.status === 401) throw new Error('bling_not_authorized');
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Bling ${res.status}: ${text.slice(0, 300)}`);
+  return JSON.parse(text);
+}
+
+// GET /produtos/buscar-por-codigo?codigo=IMP02509
+// Busca produto no Bling pelo código (SKU) para obter o ID interno
+app.get('/produtos/buscar-por-codigo', async (req, res, next) => {
+  try {
+    const codigo = safeTrim(req.query.codigo);
+    if (!codigo) return res.status(400).json({ error: 'codigo obrigatório' });
+    const data = await blingFetch(`/produtos?codigo=${encodeURIComponent(codigo)}&limite=5`);
+    const produtos = data?.data || [];
+    if (!produtos.length) return res.status(404).json({ error: `Produto "${codigo}" não encontrado no Bling` });
+    res.json({ produto: produtos[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /produtos/buscar-por-ean?ean=7898488592024
+app.get('/produtos/buscar-por-ean', async (req, res, next) => {
+  try {
+    const ean = safeTrim(req.query.ean);
+    if (!ean) return res.status(400).json({ error: 'ean obrigatório' });
+    const data = await blingFetch(`/produtos?gtin=${encodeURIComponent(ean)}&limite=5`);
+    const produtos = data?.data || [];
+    if (!produtos.length) return res.status(404).json({ error: `Produto EAN "${ean}" não encontrado no Bling` });
+    res.json({ produto: produtos[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /produtos/enriquecer
+// Body: { blingId, dados: { marca, ncm, pesoLiquido, pesoBruto, altura, largura, profundidade } }
+app.post('/produtos/enriquecer', async (req, res, next) => {
+  try {
+    const { blingId, dados } = req.body;
+    if (!blingId) return res.status(400).json({ error: 'blingId obrigatório' });
+    if (!dados)   return res.status(400).json({ error: 'dados obrigatório' });
+
+    const payload = {};
+
+    if (safeTrim(dados.marca))  payload.marca = { descricao: safeTrim(dados.marca) };
+    if (Number(dados.pesoLiquido) > 0) payload.pesoLiquido = Number(dados.pesoLiquido);
+    if (Number(dados.pesoBruto)  > 0)  payload.pesoBruto   = Number(dados.pesoBruto);
+    if (safeTrim(dados.ncm)) payload.observacoes = `NCM: ${safeTrim(dados.ncm)}`;
+
+    const temDimensoes = Number(dados.altura) > 0 || Number(dados.largura) > 0 || Number(dados.profundidade) > 0;
+    if (temDimensoes) {
+      payload.dimensoes = {
+        altura:       Number(dados.altura)       || 0,
+        largura:      Number(dados.largura)      || 0,
+        profundidade: Number(dados.profundidade) || 0,
+        unidade:      'cm',
+      };
+    }
+
+    if (!Object.keys(payload).length) {
+      return res.status(400).json({ error: 'Nenhum dado para atualizar' });
+    }
+
+    await blingPut(`/produtos/${blingId}`, payload);
+
+    // Atualiza no Firestore também se existir
+    try {
+      const snap = await db.collection('produtos').where('blingId', '==', String(blingId)).limit(1).get();
+      if (!snap.empty) {
+        await snap.docs[0].ref.update({
+          ...(dados.marca        && { marca: safeTrim(dados.marca) }),
+          ...(dados.ncm          && { ncm: safeTrim(dados.ncm) }),
+          ...(dados.pesoLiquido  && { pesoLiquido: Number(dados.pesoLiquido) }),
+          ...(dados.pesoBruto    && { pesoBruto: Number(dados.pesoBruto) }),
+          ...(dados.altura       && { altura: Number(dados.altura) }),
+          ...(dados.largura      && { largura: Number(dados.largura) }),
+          ...(dados.profundidade && { profundidade: Number(dados.profundidade) }),
+          updatedAt: new Date().toISOString(),
+        });
+      }
+    } catch (_) { /* Firestore opcional */ }
+
+    res.json({ ok: true, blingId });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /produtos/fotos-bling — envia fotos ao Cloudinary e vincula ao produto no Bling
+app.post('/produtos/fotos-bling',
+  uploadMemory.array('fotos', 20),
+  async (req, res, next) => {
+    try {
+      const blingId = safeTrim(req.body.blingId);
+      if (!blingId) return res.status(400).json({ error: 'blingId obrigatório' });
+      if (!req.files?.length) return res.status(400).json({ error: 'Nenhuma foto enviada' });
+
+      const urls = [];
+      for (const file of req.files) {
+        const cloudUrl = await new Promise((resolve, reject) => {
+          const stream = cloudinary.uploader.upload_stream(
+            { folder: `expedicao-pro/bling/${blingId}`, resource_type: 'image',
+              transformation: [{ quality: 'auto', fetch_format: 'auto', width: 1200, crop: 'limit' }] },
+            (err, result) => err ? reject(err) : resolve(result.secure_url)
+          );
+          stream.end(file.buffer);
+        });
+        urls.push(cloudUrl);
+      }
+
+      // Busca fotos existentes no Bling para não sobrescrever
+      let fotosExistentes = [];
+      try {
+        const prod = await blingFetch(`/produtos/${blingId}`);
+        fotosExistentes = prod?.data?.midia?.imagens?.externas || [];
+      } catch (_) {}
+
+      const todasFotos = [
+        ...fotosExistentes,
+        ...urls.map(url => ({ link: url })),
+      ].slice(0, 15);
+
+      await blingPut(`/produtos/${blingId}`, {
+        midia: { imagens: { externas: todasFotos } }
+      });
+
+      res.json({ ok: true, enviadas: urls.length, urls });
+    } catch (err) {
+      console.error('[POST /produtos/fotos-bling]', err);
+      next(err);
+    }
+  }
+);
+
+// ── TOKEN HELPERS ─────────────────────────────────────────────────
+async function blingGetToken() {
+  const doc = await db.collection('bling_tokens').doc('main').get();
+  return doc.exists ? doc.data() : null;
+}
+async function blingSaveToken(d) {
+  await db.collection('bling_tokens').doc('main').set({
+    accessToken:  d.access_token,
+    refreshToken: d.refresh_token,
+    expiresAt:    Date.now() + (d.expires_in || 21600) * 1000,
+    updatedAtMs:  Date.now(),
+  }, { merge: true });
+}
+async function blingRefreshToken(refreshToken) {
+  const creds = Buffer.from(`${BLING_CLIENT_ID}:${BLING_CLIENT_SECRET}`).toString('base64');
+  const res = await fetch(BLING_TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Authorization': `Basic ${creds}` },
+    body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }).toString(),
+  });
+  if (!res.ok) throw new Error(`Bling refresh failed: ${res.status}`);
+  return res.json();
+}
+async function blingEnsureToken() {
+  let tok = await blingGetToken();
+  if (!tok) throw new Error('bling_not_authorized');
+  if (Date.now() > tok.expiresAt - 300_000) {
+    const refreshed = await blingRefreshToken(tok.refreshToken);
+    await blingSaveToken(refreshed);
+    tok = await blingGetToken();
+  }
+  return tok.accessToken;
+}
+async function blingFetch(path) {
+  const token = await blingEnsureToken();
+  const res = await fetch(`${BLING_API_BASE}${path}`, {
+    headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' }
+  });
+  if (res.status === 401) throw new Error('bling_not_authorized');
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Bling ${res.status}: ${text.slice(0, 200)}`);
+  return JSON.parse(text);
+}
+
+// Detecta marketplace pelo campo loja ou padrão do nome do cliente
+function detectarMkt(nf) {
+  const loja = (nf.loja?.descricao || nf.loja?.nome || nf.origem?.descricao || '').toLowerCase();
+  const nome = (nf.contato?.nome || '').toLowerCase();
+  if (loja.includes('mercado') || loja.includes('meli') || loja.includes('mlb')) return 'MERCADO_LIVRE';
+  if (loja.includes('shopee')) return 'SHOPEE';
+  // Padrão ML: "Nome Sobrenome (usuario.ml)" — parênteses sem espaço no usuário
+  if (nome.match(/\([a-z0-9._-]+\)$/)) return 'MERCADO_LIVRE';
+  return 'OUTROS';
+}
+
+// ── PÁGINA ────────────────────────────────────────────────────────
+app.get('/bling', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'bling.html')));
+
+// ── STATUS ────────────────────────────────────────────────────────
+app.get('/bling/status', async (req, res) => {
+  const tok = await blingGetToken();
+  if (!tok) return res.json({ authorized: false });
+  res.json({ authorized: true, expired: Date.now() > tok.expiresAt, updatedAtMs: tok.updatedAtMs });
+});
+
+// ── INICIAR OAUTH ─────────────────────────────────────────────────
+app.get('/bling/auth', (req, res) => {
+  if (!BLING_CLIENT_ID) return res.status(500).json({ error: 'BLING_CLIENT_ID não configurado' });
+  const p = new URLSearchParams({ response_type: 'code', client_id: BLING_CLIENT_ID, redirect_uri: BLING_REDIRECT_URI, state: 'expedicao_pro' });
+  res.redirect(`${BLING_AUTH_URL}?${p}`);
+});
+
+// ── CALLBACK OAUTH ────────────────────────────────────────────────
+app.get('/bling/callback', async (req, res) => {
+  const { code, error } = req.query;
+  if (error || !code) return res.redirect('/bling?error=auth_denied');
+  try {
+    const creds = Buffer.from(`${BLING_CLIENT_ID}:${BLING_CLIENT_SECRET}`).toString('base64');
+    const tokenRes = await fetch(BLING_TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Authorization': `Basic ${creds}` },
+      body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: BLING_REDIRECT_URI }).toString(),
+    });
+    if (!tokenRes.ok) { console.error('[bling/callback]', await tokenRes.text()); return res.redirect('/bling?error=token_failed'); }
+    await blingSaveToken(await tokenRes.json());
+    res.redirect('/bling?success=1');
+  } catch(e) { console.error('[bling/callback]', e); res.redirect('/bling?error=callback_error'); }
+});
+
+// ── DESCONECTAR ───────────────────────────────────────────────────
+app.post('/bling/disconnect', async (req, res) => {
+  await db.collection('bling_tokens').doc('main').delete();
+  res.json({ ok: true });
+});
+
+// ── LISTAR NFs DO DIA ─────────────────────────────────────────────
+// GET /bling/pedidos?data=2026-03-18
+// Retorna resumo das NFs — itens são carregados sob demanda via /bling/pedidos/:id
+app.get('/bling/pedidos', async (req, res, next) => {
+  try {
+    const data   = req.query.data || new Date().toISOString().split('T')[0];
+    const pagina = Number(req.query.pagina || 1);
+
+    // situacao=100 = Autorizada | 101 = Cancelada | omitir para todas
+    const params = new URLSearchParams({
+      dataEmissaoInicial: data,
+      dataEmissaoFinal:   data,
+      pagina,
+      limite: 100,
+    });
+
+    const resp  = await blingFetch(`/nfe?${params}`);
+    const notas = resp.data || [];
+
+    const items = notas.map(n => ({
+      id:          n.id,
+      numero:      n.numero,
+      numeroPedido: null,           // carregado sob demanda
+      dataEmissao: n.dataEmissao,
+      situacao:    n.situacao?.descricao || '',
+      cliente:     { nome: n.contato?.nome || '' },
+      marketplace: detectarMkt(n),
+      valorTotal:  n.valorTotal || 0,
+      itens:       [],              // carregados sob demanda
+      detalhado:   false,
+    }));
+
+    res.json({ items, total: items.length, data });
+  } catch(err) {
+    if (err.message === 'bling_not_authorized') return res.status(401).json({ error: 'bling_not_authorized' });
+    console.error('[GET /bling/pedidos]', err);
+    next(err);
+  }
+});
+
+// ── DETALHES DE UMA NF (com itens) ───────────────────────────────
+// GET /bling/pedidos/:id
+app.get('/bling/pedidos/:id', async (req, res, next) => {
+  try {
+    const resp = await blingFetch(`/nfe/${req.params.id}`);
+    const n    = resp.data || resp;
+
+    const item = {
+      id:           n.id,
+      numero:       n.numero,
+      numeroPedido: n.numeroPedidoLoja || n.numeroPedido || null,
+      dataEmissao:  n.dataEmissao,
+      situacao:     n.situacao?.descricao || '',
+      cliente:      { nome: n.contato?.nome || '', email: n.contato?.email || '' },
+      marketplace:  detectarMkt(n),
+      valorTotal:   n.valorTotal || n.totalProdutos || 0,
+      detalhado:    true,
+      itens: (n.itens || []).map(it => ({
+        // Bling v3 NF: campos diretos no item
+        sku:   safeTrim(it.codigo || it.produto?.codigo || ''),
+        nome:  safeTrim(it.descricao || it.produto?.descricao || ''),
+        qty:   Number(it.quantidade ?? it.qty ?? 1),
+        preco: Number(it.valor ?? it.valorUnitario ?? 0),
+      })),
+    };
+
+    res.json({ item });
+  } catch(err) {
+    if (err.message === 'bling_not_authorized') return res.status(401).json({ error: 'bling_not_authorized' });
+    console.error('[GET /bling/pedidos/:id]', err);
+    next(err);
+  }
+});
+
+
+// ── DEBUG: ver resposta bruta da API do Bling ────────────────────
+// GET /bling/debug/nfe/:id  — remover em produção após diagnóstico
+app.get('/bling/debug/nfe/:id', async (req, res, next) => {
+  try {
+    const raw = await blingFetch(`/nfe/${req.params.id}`);
+    res.json(raw); // retorna tudo como veio do Bling
+  } catch(err) {
+    next(err);
+  }
+});
+
+// ── CLONAR NF → CRIAR PEDIDO ─────────────────────────────────────
+app.post('/bling/clonar', async (req, res, next) => {
+  try {
+    const { blingNfId, marketplace, itens, clienteNome, numeroPedido, mlOrderId, logistica } = req.body;
+
+    if (!itens || !itens.length) return res.status(400).json({ error: 'Nenhum item enviado. Abra os itens da NF antes de clonar.' });
+
+    // Separar itens com e sem SKU
+    const itensComSku = itens.filter(it => safeTrim(it.sku));
+    const itensSemSku = itens.filter(it => !safeTrim(it.sku));
+
+    if (!itensComSku.length) return res.status(400).json({
+      error: 'Nenhum item com SKU encontrado. Verifique se os produtos têm código cadastrado no Bling.',
+      itensSemSku: itensSemSku.map(it => it.nome),
+    });
+
+    // Buscar produtos no Firestore
+    const skus      = itensComSku.map(it => safeTrim(it.sku));
+    const prodRefs  = skus.map(sku => db.collection('products').doc(sku));
+    const prodSnaps = await db.getAll(...prodRefs);
+    const prodMap   = new Map();
+    for (const s of prodSnaps) if (s.exists) prodMap.set(s.id, s.data());
+
+    const cart         = [];
+    const skusFaltando = [];
+
+    for (const it of itensComSku) {
+      const sku = safeTrim(it.sku);
+      const p   = prodMap.get(sku);
+      if (!p) { skusFaltando.push(sku); continue; }
+      cart.push({
+        sku,
+        nameShort:  (p.name || it.nome || sku).slice(0, 48),
+        qty:        Number(it.qty || 1),
+        ean:        p.ean    || '',
+        eanBox:     p.eanBox || '',
+        bin:        p.bin    || '',
+        image:      './assets/placeholder.png',
+        images:     p.images || [],
+        checkedQty: 0,
+      });
+    }
+
+    if (!cart.length) return res.status(400).json({
+      error: 'Nenhum produto encontrado no sistema para os SKUs desta NF.',
+      skusFaltando,
+    });
+
+    // Criar pedido
+    const terminalId  = safeTrim(req.header('x-terminal-id')) || `bling_clone`;
+    const createdAtMs = nowMs();
+    const day         = yyyymmdd();
+    const counterRef  = db.collection('meta').doc(`counters_${day}`);
+
+    const result = await db.runTransaction(async tx => {
+      const cSnap   = await tx.get(counterRef);
+      const seq     = (cSnap.exists ? Number(cSnap.data().seq || 0) : 0) + 1;
+      const orderId = `ORD_${day}_${padSeq(seq, ORDER_SEQ_PAD)}`;
+      tx.set(counterRef, { docType: 'counter', day, seq, updatedAtMs: createdAtMs }, { merge: true });
+      tx.set(db.collection('orders').doc(orderId), {
+        docType:       'order',
+        source:        'bling',
+        blingNfId:     blingNfId   || null,
+        numeroPedido:  numeroPedido || null,
+        mlOrderId:     mlOrderId   || null,
+        logistica:     logistica   || 'agency',
+        marketplace:   marketplace || 'OUTROS',
+        status:        'pending',
+        clienteNome:   safeTrim(clienteNome) || '',
+        isPriority:    false,
+        items:         cart,
+        allowConfirmOnlyIfAllChecked: true,
+        createdAtMs,
+        updatedAtMs:   createdAtMs,
+        lockedBy:      terminalId,
+        lockedAt:      createdAtMs,
+        skusFaltando:  skusFaltando.length ? skusFaltando : null,
+      });
+      return { orderId };
+    });
+
+    res.json({ ok: true, orderId: result.orderId, skusFaltando, itensSemSku: itensSemSku.map(it=>it.nome), cartCount: cart.length });
+  } catch(err) {
+    console.error('[POST /bling/clonar]', err);
+    next(err);
+  }
+});
+
+
+// ════════════════════════════════════════════════════════════════════════════
+// FIM — Enriquecer Produtos
 // ════════════════════════════════════════════════════════════════════════════
 
 // ---------------- Errors ----------------
